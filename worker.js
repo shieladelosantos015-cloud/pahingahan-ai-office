@@ -372,7 +372,7 @@ async function sendMessengerImage(recipientId, imageUrl, env) {
   }
 }
 
-async async function getMessengerLanguage(env, senderId) {
+async function getMessengerLanguage(env, senderId) {
   if (!env.DB) return "filipino";
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS messenger_preferences (sender_id TEXT PRIMARY KEY, language TEXT NOT NULL DEFAULT 'filipino', updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
   const row = await env.DB.prepare("SELECT language FROM messenger_preferences WHERE sender_id = ?").bind(senderId).first();
