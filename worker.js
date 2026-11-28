@@ -426,7 +426,7 @@ async function buildMessengerReply(message, env, senderId) {
   return language === "english" ? await translateMessengerReplyToEnglish(reply, env) : reply;
 }
 
-function buildMessengerReplyCore(message, env, senderId) {
+async function buildMessengerReplyCore(message, env, senderId) {
   const lowerMessage = String(message || '').toLowerCase();
   if (asksMonthlyAvailability(message)) {
     try {
