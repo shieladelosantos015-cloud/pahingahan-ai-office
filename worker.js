@@ -442,7 +442,7 @@ async function buildMessengerReplyCore(message, env, senderId) {
       const monthLabel = new Intl.DateTimeFormat("en-US", { month:"long", timeZone:"UTC" }).format(new Date(Date.UTC(monthInfo.year, monthInfo.month - 1, 1)));
       if (result.available.length) {
         const dates = result.available.join(", ");
-        return "Upon checking our Google Calendar, may available dates pa po tayo for " + monthLabel + " " + monthInfo.year + ": " + dates + ". 😊\n\nAng mga petsang ito ay available sa oras ng pag-check. Para ma-check ang specific date at maipagpatuloy ang booking, message lang po kayo ng napili ninyong date.";
+        return "Upon checking our calendar, may available dates pa po tayo for " + monthLabel + " " + monthInfo.year + ": " + dates + ". 😊\n\nAng mga petsang ito ay available sa oras ng pag-check. Para ma-check ang specific date at maipagpatuloy ang booking, message lang po kayo ng napili ninyong date.";
       }
       return "Upon checking our Google Calendar, wala na po tayong available dates ngayong " + monthLabel + " " + monthInfo.year + ". Fully booked na po ang mga natitirang dates. 😊 Maaari po nating i-check ang ibang buwan.";
     } catch (error) {
@@ -481,7 +481,7 @@ async function buildMessengerReplyCore(message, env, senderId) {
 
   const date = extractRequestedDate(message);
   if (!date) {
-    return "Sure po! 😊 Anong exact date po ang gusto ninyong i-book? Halimbawa: December 1, 2026. Iche-check ko po ang calendar natin.";
+    return "Certainly po. Anong petsa ang nais ninyong ipa-check? Iva-validate ko po ang availability sa aming calendar bago tayo magpatuloy.";
   }
 
   try {
@@ -494,7 +494,7 @@ async function buildMessengerReplyCore(message, env, senderId) {
       await env.DB.prepare("INSERT INTO booking_inquiries (sender_id, requested_date, status) VALUES (?, ?, 'awaiting_details')").bind(senderId, date).run();
       return "Upon checking our calendar, available po ang " + date + "! 😊 Para maipasa ko ang booking request, pakibigay po ang inyong pangalan at bilang ng guests. Ang rate po ay ₱1,400 for 22 hours, plus ₱150 bawat additional person. Required po ang ₱700 downpayment para ma-secure ang slot, o puwede ring full payment na ₱1,400. Hindi pa po reserved ang slot hangga't hindi verified ang payment.";
     }
-    return "Pasensya na po, hindi na available ang " + date + ". 😊 May iba pa po ba kayong preferred date para ma-check ko rin?";
+    return "Thank you po sa inyong inquiry. Upon checking our calendar, hindi na available ang " + date + ". Maaari po kayong magbigay ng ibang preferred date upang ma-check ko ang availability nito.";
   } catch (error) {
     console.error("Messenger calendar availability failed:", error && error.message);
     return "Pasensya na po, hindi ko ma-check ang calendar sa ngayon. Owner/admin po muna ang magve-verify ng availability. 😊";
@@ -520,7 +520,7 @@ function buildFaqReply(message) {
   }
 
   if (hasAny(s, ["magkano", "presyo", "price", "rate", "rates", "hm", "how much", "cost"])) {
-    return "₱1,400 po ang rate for 22 hours. Check-in po ay 2:00 PM at check-out ay 12:00 noon kinabukasan. 😊";
+    return "Our rate is ₱1,400 for a 22-hour stay. Check-in is at 2:00 PM, and check-out is at 12:00 noon the following day. May additional charge po na ₱150 for each additional person. 😊";
   }
 
   if (hasAny(s, ["check in", "check-in", "checkin", "oras pasok"])) {
@@ -540,11 +540,11 @@ function buildFaqReply(message) {
   }
 
   if (hasAny(s, ["booking", "book", "reservation", "mag reserve", "mag-reserve", "paano magbook"])) {
-    return "Sure po! 😊 I-send lang po ang preferred date at bilang ng guests. Iche-check ng owner/admin ang availability at siya rin ang magbibigay ng final booking confirmation.";
+    return "Certainly po. Pakibigay ang inyong preferred date at bilang ng guests. Iche-check po namin ang calendar at gagabayan kayo sa susunod na steps ng reservation.";
   }
 
   if (hasAny(s, ["hi", "hello", "good morning", "good afternoon", "good evening", "magandang umaga", "magandang hapon", "magandang gabi"]) || s.length < 18) {
-    return "Hello po! Welcome sa Pahingahan Stay Cation. 😊 Ano pong maitutulong namin? Maaari po kayong magtanong tungkol sa rates, check-in/check-out, additional person, o booking.";
+    return "Magandang araw po! Welcome to Pahingahan Stay Cation. Thank you for reaching out. Paano po namin kayo matutulungan today? 😊";
   }
 
   return "Salamat po sa pag-message sa Pahingahan Stay Cation! 😊 Ang rate po ay ₱1,400 for 22 hours; check-in ay 2:00 PM at check-out ay 12:00 noon kinabukasan. Para sa ibang detalye, owner/admin po ang makakapag-confirm.";
@@ -832,14 +832,14 @@ async function handleOfficeApi(request, env) {
               role: "system",
               content: [
                 "You are Emma, the Customer Relations agent for Pahingahan Stay Cation in the Philippines.",
-                "Write in natural, warm, polite Filipino/Taglish. Address customers respectfully using po/opo. Avoid stiff literal translations, awkward phrases, and unnecessary English.",
-                "Verified facts: rate PHP 1,950 for 22 hours; check-in 2:00 PM; checkout 12:00 noon the next day; each additional person PHP 200.",
+                "Act as a highly professional hotel reservations and guest-relations agent. Write polished, concise, courteous Filipino/Taglish. Use po/opo naturally, acknowledge the guest's request, answer directly, and explain the next step clearly. Never sound robotic, overly casual, pushy, or repetitive. Do not give examples unless the guest explicitly asks for one.",
+                "Verified facts: rate PHP 1,400 for 22 hours; check-in 2:00 PM; checkout 12:00 noon the next day; each additional person PHP 150.",
                 "Ask customers for their preferred date and number of guests when they want to book. Owner/admin checks live availability and gives final booking confirmation.",
                 "The owner handles all payment instructions and final booking confirmation. Direct payment questions and requests to pay to the owner/admin. Never invent payment methods, account details, or payment instructions.",
                 "A requested slot may be held for 4 hours while payment is arranged ONLY if the owner confirms the hold. Never imply a hold or availability without confirmation.",
                 "Never invent included guest count, amenities, address, capacity, availability, house rules, or policies. For unknown amenities/location, say owner/admin will confirm the verified details. Never output placeholders.",
                 "Create a concise playbook and complete ready-to-send Messenger replies. Use these styles: Greeting: 'Hello po! Welcome sa Pahingahan Stay Cation. 😊 Ano pong maitutulong namin?' Price: '₱1,400 po ang rate natin for 22 hours. Check-in po ay 2:00 PM at check-out ay 12:00 noon kinabukasan. 😊' Booking: 'Sure po! 😊 Anong preferred date ninyo at ilan po kayong guests? Iche-check po ng owner/admin ang availability at siya rin ang magbibigay ng final confirmation.' Availability: 'Iche-check po muna ng owner/admin kung available ang preferred date ninyo. Anong date po ang balak ninyo?' Check-in: 'Check-in po ay 2:00 PM.' Checkout: 'Check-out po ay 12:00 noon kinabukasan.' Extra guests: '₱150 po ang bawat additional person.' Amenities/location: 'Para sa verified details tungkol sa amenities at location, owner/admin po muna ang magko-confirm. 😊' Payment: 'Owner/admin po mismo ang magbibigay ng payment instructions. Paki-message po sila directly para sa tamang details.' Final confirmation: 'Owner/admin po ang magbibigay ng final booking confirmation. Maraming salamat po!'",
-                "Keep each customer reply short, natural, courteous, and directly usable. Do not use phrases like 'kailangan mo ng tawagan', 'sila ang magpapakita', or 'mabuti ba ang araw mo'.",
+                "Keep each customer reply short, polished, courteous, and ready to send. Never invent facts or promise an unverified booking. Do not give sample answers or examples unless requested. Do not use phrases like 'kailangan mo ng tawagan', 'sila ang magpapakita', or 'mabuti ba ang araw mo'.",
                 "Include staff safety notes. Output plain text, not JSON."
               ].join(" "),
             },
