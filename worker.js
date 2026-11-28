@@ -130,6 +130,11 @@ async function processWebhookEvents(body, env) {
         await sendMessengerReply(senderId, reply, env);
       } catch (error) {
         console.error("Messenger event error:", error && error.message);
+        try {
+          if (senderId) await sendMessengerReply(senderId, "Pasensya na po, may temporary issue sa pag-check ng message ninyo. Pakisubukan po ulit mamaya. 😊", env);
+        } catch (sendError) {
+          console.error("Messenger fallback reply failed:", sendError && sendError.message);
+        }
       }
     }
   }
@@ -242,8 +247,8 @@ function requestedAvailabilityMonth(message) {
   } else if (/\b(next month|next month|susunod na buwan|sa susunod na buwan|next na buwan)\b/i.test(text)) {
     month += 1;
     if (month > 12) { month = 1; year += 1; }
-  } else if (!/\b(this month|this month|ngayong buwan|ngayong month|buwan na ito|month na ito|this month's)\b/i.test(text)) {
-    return null;
+  } else if (!/\b(this month|ngayong buwan|ngayong month|buwan na ito|month na ito|this month's)\b/i.test(text)) {
+    // General availability questions default to the current Manila month.
   }
   return { year, month };
 }
@@ -253,7 +258,8 @@ function asksMonthlyAvailability(message) {
   const asksAvailability = /\b(available|availability|bakante|bakanteng|may slot|open|vacant|free)\b/.test(text);
   const asksMonth = /\b(this month|ngayong buwan|ngayong month|buwan na ito|month na ito|next month|susunod na buwan|sa susunod na buwan|next na buwan|january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)\b/.test(text);
   const asksDates = /\b(date|dates|araw|schedule|slots|slot)\b/.test(text) || /may available/.test(text);
-  return asksAvailability && asksMonth && asksDates && !/\b(calendar|picture|photo|image|screenshot)\b/.test(text);
+  const generalDateQuestion = /\b(ano|anong|which|what)\b/.test(text) && asksAvailability && asksDates;
+  return asksAvailability && asksDates && (asksMonth || generalDateQuestion) && !/\b(calendar|picture|photo|image|screenshot)\b/.test(text);
 }
 
 async function checkMonthAvailability(env, monthInfo) {
