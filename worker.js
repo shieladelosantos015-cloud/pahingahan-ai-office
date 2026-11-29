@@ -725,6 +725,7 @@ async function handleOfficeApi(request, env) {
       const allowedAgents = [
         "Customer Relations",
         "Client Hunting",
+        "Marketing Department",
         "Creative & Editing",
         "Booking & Scheduling",
         "General Manager"
@@ -736,7 +737,8 @@ async function handleOfficeApi(request, env) {
       function normalizeAgent(value) {
         const candidate = String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
         if (/customer|client relations|customer service|guest relations|support|crm/.test(candidate)) return "Customer Relations";
-        if (/client hunting|lead generation|prospect|sales|marketing/.test(candidate)) return "Client Hunting";
+        if (/marketing department|marketing manager|follow to follow|follow for follow|page growth|audience growth/.test(candidate)) return "Marketing Department";
+        if (/client hunting|lead generation|prospect|sales/.test(candidate)) return "Client Hunting";
         if (/creative|editing|design|content|social media/.test(candidate)) return "Creative & Editing";
         if (/booking|schedul|reservation|calendar/.test(candidate)) return "Booking & Scheduling";
         if (/general manager|manager|operations/.test(candidate)) return "General Manager";
@@ -748,7 +750,7 @@ async function handleOfficeApi(request, env) {
           messages: [
             {
               role: "system",
-              content: "You are Michael, the General Manager of Pahingahan Tagaytay. Analyze the owner's instruction and delegate it to exactly one department. Allowed departments: Customer Relations, Client Hunting, Creative & Editing, Booking & Scheduling, General Manager. Never claim work is completed. Do not invent business facts, availability, amenities, prices, or customer details. Return ONLY valid JSON with keys: assigned_agent, task_title, reason. Keep task_title under 160 characters and reason under 300 characters."
+              content: "You are Michael, the General Manager of Pahingahan AI Office. Analyze the owner's instruction and delegate it to exactly one department. Allowed departments: Customer Relations, Client Hunting, Marketing Department, Creative & Editing, Booking & Scheduling, General Manager. Assign page-growth strategy, content planning, ethical follow-to-follow research and audience development to Marketing Department. Assign direct staycation prospect inquiries to Client Hunting. Never claim work is completed. Do not invent business facts, availability, amenities, prices, or customer details. Return ONLY valid JSON with keys: assigned_agent, task_title, reason. Keep task_title under 160 characters and reason under 300 characters."
             },
             {
               role: "user",
