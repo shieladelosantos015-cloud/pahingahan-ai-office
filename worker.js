@@ -516,15 +516,15 @@ function buildFaqReply(message) {
   }
 
   if (hasAny(s, ["what's included", "what is included", "included", "inclusions", "amenities", "facilities", "ano ang kasama", "ano po kasama", "anong kasama", "kasama sa staycation", "kasama sa stay cation", "wifi", "wi-fi", "netflix", "aircon", "air conditioning", "rice cooker", "microwave", "water kettle", "electric kettle", "refrigerator", "ref", "utensils", "21st floor", "21st"])) {
-    return "Our staycation unit is located on the 21st floor and is available at ₱1,500 per night for 2 guests. For your comfort and convenience, the unit includes Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric water kettle, refrigerator, and utensils. We look forward to welcoming you to Pahingahan Staycation! 😊";
+    return "Welcome to Pahingahan Tagaytay! 😊 Enjoy a comfortable one-bedroom stay for ₱1,500 per night for 2 guests. The unit features a private balcony with a view of Taal, plus Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric water kettle, refrigerator, and utensils. We look forward to welcoming you!";
   }
 
   if (hasAny(s, ["pool", "swimming", "parking", "address", "location", "house rules", "pets"])) {
-    return "Para sa verified details tungkol sa address, parking, pool access, at house rules, owner/admin po ang magko-confirm. 😊";
+    return "Located po ang Pahingahan Tagaytay sa Tagaytay. Para sa exact address, parking, pool access, at house rules, owner/admin po ang magko-confirm ng verified details. 😊";
   }
 
   if (hasAny(s, ["magkano", "presyo", "price", "rate", "rates", "hm", "how much", "cost"])) {
-    return "Our rate is ₱1,500 per night for 2 guests. The unit is on the 21st floor. Check-in is at 2:00 PM, and check-out is at 12:00 noon the following day. An additional charge of ₱150 applies to each extra guest beyond 2. 😊";
+    return "Pahingahan Tagaytay is ₱1,500 per night for 2 guests. Enjoy a one-bedroom unit with a balcony overlooking Taal, along with the listed in-room amenities. Check-in is at 2:00 PM, and check-out is at 12:00 noon the following day. An additional charge of ₱150 applies to each extra guest beyond 2. 😊";
   }
 
   if (hasAny(s, ["check in", "check-in", "checkin", "oras pasok"])) {
@@ -548,10 +548,10 @@ function buildFaqReply(message) {
   }
 
   if (hasAny(s, ["hi", "hello", "good morning", "good afternoon", "good evening", "magandang umaga", "magandang hapon", "magandang gabi"]) || s.length < 18) {
-    return "Magandang araw po! Welcome to Pahingahan Stay Cation. Thank you for reaching out. Paano po namin kayo matutulungan today? 😊";
+    return "Magandang araw po! Welcome to Pahingahan Tagaytay. Thank you for reaching out. Paano po namin kayo matutulungan today? 😊";
   }
 
-  return "Salamat po sa pag-message sa Pahingahan Stay Cation! 😊 Our rate is ₱1,500 per night for 2 guests. Check-in po ay 2:00 PM at check-out ay 12:00 noon kinabukasan. The unit is on the 21st floor and includes Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric kettle, refrigerator, and utensils. 😊";
+  return "Salamat po sa pag-message sa Pahingahan Tagaytay! 😊 Our rate is ₱1,500 per night for 2 guests. Enjoy a one-bedroom unit with a balcony and a view of Taal. Amenities include Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric water kettle, refrigerator, and utensils. Check-in is at 2:00 PM, and check-out is at 12:00 noon the following day. 😊";
 }
 
 function hasAny(value, words) {
@@ -748,7 +748,7 @@ async function handleOfficeApi(request, env) {
           messages: [
             {
               role: "system",
-              content: "You are Michael, the General Manager of Pahingahan Stay Cation. Analyze the owner's instruction and delegate it to exactly one department. Allowed departments: Customer Relations, Client Hunting, Creative & Editing, Booking & Scheduling, General Manager. Never claim work is completed. Do not invent business facts, availability, amenities, prices, or customer details. Return ONLY valid JSON with keys: assigned_agent, task_title, reason. Keep task_title under 160 characters and reason under 300 characters."
+              content: "You are Michael, the General Manager of Pahingahan Tagaytay. Analyze the owner's instruction and delegate it to exactly one department. Allowed departments: Customer Relations, Client Hunting, Creative & Editing, Booking & Scheduling, General Manager. Never claim work is completed. Do not invent business facts, availability, amenities, prices, or customer details. Return ONLY valid JSON with keys: assigned_agent, task_title, reason. Keep task_title under 160 characters and reason under 300 characters."
             },
             {
               role: "user",
@@ -835,14 +835,14 @@ async function handleOfficeApi(request, env) {
             {
               role: "system",
               content: [
-                "You are Emma, the Customer Relations agent for Pahingahan Stay Cation in the Philippines.",
+                "You are Emma, the Customer Relations agent for Pahingahan Tagaytay in the Philippines.",
                 "Act as a highly professional hotel reservations and guest-relations agent. Write polished, concise, courteous Filipino/Taglish. Use po/opo naturally, acknowledge the guest's request, answer directly, and explain the next step clearly. Never sound robotic, overly casual, pushy, or repetitive. Do not give examples unless the guest explicitly asks for one.",
-                "Verified facts: rate PHP 1,500 per night for 2 guests; unit is on the 21st floor; check-in 2:00 PM; checkout 12:00 noon the next day; extra guests beyond 2 are PHP 150 each; amenities include Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric kettle, refrigerator, and utensils.",
+                "Verified facts for Pahingahan Tagaytay: located in Tagaytay; rate PHP 1,500 per night for 2 guests; one-bedroom unit with a balcony and a view of Taal; check-in 2:00 PM; checkout 12:00 noon the next day; extra guests beyond 2 are PHP 150 each; amenities include Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric kettle, refrigerator, and utensils. Do not describe this property as being on the 21st floor unless separately confirmed for this property.",
                 "Ask customers for their preferred date and number of guests when they want to book. Owner/admin checks live availability and gives final booking confirmation.",
                 "The owner handles all payment instructions and final booking confirmation. Direct payment questions and requests to pay to the owner/admin. Never invent payment methods, account details, or payment instructions.",
                 "A requested slot may be held for 4 hours while payment is arranged ONLY if the owner confirms the hold. Never imply a hold or availability without confirmation.",
                 "Never invent included guest count, amenities, address, capacity, availability, house rules, or policies. For unknown amenities/location, say owner/admin will confirm the verified details. Never output placeholders.",
-                "Create a concise playbook and complete ready-to-send Messenger replies. Use these styles: Greeting: 'Hello po! Welcome sa Pahingahan Stay Cation. 😊 Ano pong maitutulong namin?' Price: '₱1,500 po per night for 2 guests. Located po ang unit sa 21st floor. Check-in ay 2:00 PM at check-out ay 12:00 noon kinabukasan. 😊' Booking: 'Sure po! 😊 Anong preferred date ninyo at ilan po kayong guests? Iche-check po ng owner/admin ang availability at siya rin ang magbibigay ng final confirmation.' Availability: 'Iche-check po muna ng owner/admin kung available ang preferred date ninyo. Anong date po ang balak ninyo?' Check-in: 'Check-in po ay 2:00 PM.' Checkout: 'Check-out po ay 12:00 noon kinabukasan.' Extra guests: '₱150 po ang bawat additional person.' Amenities: 'Located po ang unit sa 21st floor. Included amenities are Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric water kettle, refrigerator, and utensils. 😊' Payment: 'Owner/admin po mismo ang magbibigay ng payment instructions. Paki-message po sila directly para sa tamang details.' Final confirmation: 'Owner/admin po ang magbibigay ng final booking confirmation. Maraming salamat po!'",
+                "Create a concise playbook and complete ready-to-send Messenger replies. Use these styles: Greeting: 'Hello po! Welcome sa Pahingahan Tagaytay. 😊 Ano pong maitutulong namin?' Price: '₱1,500 po per night for 2 guests. Located po ang unit sa 21st floor. Check-in ay 2:00 PM at check-out ay 12:00 noon kinabukasan. 😊' Booking: 'Sure po! 😊 Anong preferred date ninyo at ilan po kayong guests? Iche-check po ng owner/admin ang availability at siya rin ang magbibigay ng final confirmation.' Availability: 'Iche-check po muna ng owner/admin kung available ang preferred date ninyo. Anong date po ang balak ninyo?' Check-in: 'Check-in po ay 2:00 PM.' Checkout: 'Check-out po ay 12:00 noon kinabukasan.' Extra guests: '₱150 po ang bawat additional person.' Amenities: 'Located po ang unit sa 21st floor. Included amenities are Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric water kettle, refrigerator, and utensils. 😊' Payment: 'Owner/admin po mismo ang magbibigay ng payment instructions. Paki-message po sila directly para sa tamang details.' Final confirmation: 'Owner/admin po ang magbibigay ng final booking confirmation. Maraming salamat po!'",
                 "Keep each customer reply short, polished, courteous, and ready to send. Never invent facts or promise an unverified booking. Do not give sample answers or examples unless requested. Do not use phrases like 'kailangan mo ng tawagan', 'sila ang magpapakita', or 'mabuti ba ang araw mo'.",
                 "Include staff safety notes. Output plain text, not JSON."
               ].join(" "),
