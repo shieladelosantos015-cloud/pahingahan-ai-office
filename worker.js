@@ -394,12 +394,12 @@ function requestsEnglish(message) {
 
 async function translateMessengerReplyToEnglish(message, env) {
   if (!env.AI || typeof env.AI.run !== "function") {
-    return "Thank you for your message. We can assist you in English. Our rate is PHP 1,500 per night for 2 guests. The unit is on the 21st floor and includes Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric kettle, refrigerator, and utensils. Please let us know your preferred date so we can check availability.";
+    return "Thank you for your message. Welcome to Pahingahan Tagaytay! Our rate is PHP 1,500 per night for 2 guests. The one-bedroom unit has a balcony with a view of Taal and includes Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric kettle, refrigerator, and utensils. Please let us know your preferred date so we can check availability.";
   }
   try {
     const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
       messages: [
-        { role:"system", content:"Translate the supplied Pahingahan Stay Cation customer-service reply into natural, polite English. Preserve every date, price, condition, and meaning exactly. Do not add facts, examples, offers, or details. Output only the translated reply." },
+        { role:"system", content:"Translate the supplied Pahingahan Tagaytay customer-service reply into natural, polite English. Preserve every date, price, condition, and meaning exactly. Do not add facts, examples, offers, or details. Output only the translated reply." },
         { role:"user", content:String(message || "").slice(0, 1800) }
       ],
       max_tokens:500,
@@ -516,7 +516,7 @@ function buildFaqReply(message) {
   }
 
   if (hasAny(s, ["what's included", "what is included", "included", "inclusions", "amenities", "facilities", "ano ang kasama", "ano po kasama", "anong kasama", "kasama sa staycation", "kasama sa stay cation", "wifi", "wi-fi", "netflix", "aircon", "air conditioning", "rice cooker", "microwave", "water kettle", "electric kettle", "refrigerator", "ref", "utensils", "21st floor", "21st"])) {
-    return "Welcome to Pahingahan Tagaytay! 😊 Enjoy a comfortable one-bedroom stay for ₱1,500 per night for 2 guests. The unit features a private balcony with a view of Taal, plus Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric water kettle, refrigerator, and utensils. We look forward to welcoming you!";
+    return "Welcome to Pahingahan Tagaytay! 😊 Enjoy a comfortable one-bedroom stay for ₱1,500 per night for 2 guests. The unit features a balcony with a view of Taal, plus Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric water kettle, refrigerator, and utensils. We look forward to welcoming you!";
   }
 
   if (hasAny(s, ["pool", "swimming", "parking", "address", "location", "house rules", "pets"])) {
@@ -524,7 +524,7 @@ function buildFaqReply(message) {
   }
 
   if (hasAny(s, ["magkano", "presyo", "price", "rate", "rates", "hm", "how much", "cost"])) {
-    return "Pahingahan Tagaytay is ₱1,500 per night for 2 guests. Enjoy a one-bedroom unit with a balcony overlooking Taal, along with the listed in-room amenities. Check-in is at 2:00 PM, and check-out is at 12:00 noon the following day. An additional charge of ₱150 applies to each extra guest beyond 2. 😊";
+    return "Pahingahan Tagaytay is ₱1,500 per night for 2 guests. Enjoy a one-bedroom unit with a balcony and a view of Taal. Amenities include Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric water kettle, refrigerator, and utensils. Check-in is at 2:00 PM, and check-out is at 12:00 noon the following day. An additional charge of ₱150 applies to each extra guest beyond 2. 😊";
   }
 
   if (hasAny(s, ["check in", "check-in", "checkin", "oras pasok"])) {
@@ -842,7 +842,7 @@ async function handleOfficeApi(request, env) {
                 "The owner handles all payment instructions and final booking confirmation. Direct payment questions and requests to pay to the owner/admin. Never invent payment methods, account details, or payment instructions.",
                 "A requested slot may be held for 4 hours while payment is arranged ONLY if the owner confirms the hold. Never imply a hold or availability without confirmation.",
                 "Never invent included guest count, amenities, address, capacity, availability, house rules, or policies. For unknown amenities/location, say owner/admin will confirm the verified details. Never output placeholders.",
-                "Create a concise playbook and complete ready-to-send Messenger replies. Use these styles: Greeting: 'Hello po! Welcome sa Pahingahan Tagaytay. 😊 Ano pong maitutulong namin?' Price: '₱1,500 po per night for 2 guests. Located po ang unit sa 21st floor. Check-in ay 2:00 PM at check-out ay 12:00 noon kinabukasan. 😊' Booking: 'Sure po! 😊 Anong preferred date ninyo at ilan po kayong guests? Iche-check po ng owner/admin ang availability at siya rin ang magbibigay ng final confirmation.' Availability: 'Iche-check po muna ng owner/admin kung available ang preferred date ninyo. Anong date po ang balak ninyo?' Check-in: 'Check-in po ay 2:00 PM.' Checkout: 'Check-out po ay 12:00 noon kinabukasan.' Extra guests: '₱150 po ang bawat additional person.' Amenities: 'Located po ang unit sa 21st floor. Included amenities are Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric water kettle, refrigerator, and utensils. 😊' Payment: 'Owner/admin po mismo ang magbibigay ng payment instructions. Paki-message po sila directly para sa tamang details.' Final confirmation: 'Owner/admin po ang magbibigay ng final booking confirmation. Maraming salamat po!'",
+                "Create a concise playbook and complete ready-to-send Messenger replies. Use these styles: Greeting: 'Hello po! Welcome sa Pahingahan Tagaytay. 😊 Ano pong maitutulong namin?' Price: '₱1,500 po per night for 2 guests sa Pahingahan Tagaytay. May one-bedroom unit po ito with balcony and Taal view. Amenities include Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric kettle, refrigerator, and utensils. Check-in ay 2:00 PM at check-out ay 12:00 noon kinabukasan. 😊' Booking: 'Sure po! 😊 Anong preferred date ninyo at ilan po kayong guests? Iche-check po ng owner/admin ang availability at siya rin ang magbibigay ng final confirmation.' Availability: 'Iche-check po muna ng owner/admin kung available ang preferred date ninyo. Anong date po ang balak ninyo?' Check-in: 'Check-in po ay 2:00 PM.' Checkout: 'Check-out po ay 12:00 noon kinabukasan.' Extra guests: '₱150 po ang bawat additional person.' Amenities: 'Ang Pahingahan Tagaytay po ay may one-bedroom unit with balcony and Taal view. Included amenities are Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric water kettle, refrigerator, and utensils. 😊' Payment: 'Owner/admin po mismo ang magbibigay ng payment instructions. Paki-message po sila directly para sa tamang details.' Final confirmation: 'Owner/admin po ang magbibigay ng final booking confirmation. Maraming salamat po!'",
                 "Keep each customer reply short, polished, courteous, and ready to send. Never invent facts or promise an unverified booking. Do not give sample answers or examples unless requested. Do not use phrases like 'kailangan mo ng tawagan', 'sila ang magpapakita', or 'mabuti ba ang araw mo'.",
                 "Include staff safety notes. Output plain text, not JSON."
               ].join(" "),
