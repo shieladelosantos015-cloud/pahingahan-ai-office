@@ -101,7 +101,7 @@ button:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px
 <body><div id="app">
 <header><div class="brand">🏡 PAHINGAHAN AI OFFICE<small>VIRTUAL HEADQUARTERS · OWNER CONTROL</small></div><div id="headerRight"><span class="liveDot"></span><span>OFFICE SIMULATION ONLINE</span></div></header>
 <main id="main"><canvas id="view"></canvas>
-<div id="topbar"><button id="overview" class="active">TOP VIEW</button><button id="first">WALK MODE</button><button id="reset">RESET</button><button id="clientHunt" class="gold">CLIENT HUNTING</button><button id="taskDesk">TASK DESK</button><button id="managerDesk" class="gold">MANAGER</button><button id="openTeamChat">TEAM CHAT</button></div>
+<div id="topbar"><button id="overview" class="active">TOP VIEW</button><button id="first">WALK MODE</button><button id="reset">RESET</button><button id="clientHunt" class="gold">CLIENT HUNTING</button><button id="followFinder">FOLLOW-TO-FOLLOW</button><button id="taskDesk">TASK DESK</button><button id="managerDesk" class="gold">MANAGER</button><button id="openTeamChat">TEAM CHAT</button></div>
 <section id="brandCard"><div class="eyebrow">PAHINGAHAN · HQ</div><div class="big">Operations Floor</div><div class="sub">Four AI departments · Owner-controlled booking approval · 3D virtual workspace</div></section>
 <aside id="side">
  <section class="card"><h3>✦ TEAM STATUS</h3>
@@ -157,6 +157,23 @@ button:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px
  <div class="huntItem"><span><b>Staycation recommendations · Metro Manila</b><br><small>People asking for recommendations</small></span><a href="https://www.google.com/search?q=site%3Afacebook.com+staycation+recommendations+%22Metro+Manila%22" target="_blank" rel="noopener">SEARCH ↗</a></div>
  <div class="huntItem"><span><b>Affordable staycation · QC / Manila</b><br><small>Budget-conscious public inquiries</small></span><a href="https://www.google.com/search?q=site%3Afacebook.com+%22affordable+staycation%22+Quezon+City+OR+Manila" target="_blank" rel="noopener">SEARCH ↗</a></div>
  <div class="huntItem"><span><b>Staycation this weekend</b><br><small>Recent public requests for weekend stays</small></span><a href="https://www.google.com/search?q=site%3Afacebook.com+%22staycation%22+%22this+weekend%22+Philippines" target="_blank" rel="noopener">SEARCH ↗</a></div>
+ <section id="followExchange" style="margin:18px 0;padding:13px;border:1px solid #718365;border-radius:12px;background:#101d15">
+  <h3 style="color:var(--gold);margin:0 0 7px">🤝 FOLLOW-TO-FOLLOW FINDER</h3>
+  <p>Human-reviewed discovery of public Facebook Pages and page owners who openly invite mutual follows or page support. Search manually, check that the Page is relevant, then save it here. No auto-following, scraping, or unsolicited mass messages.</p>
+  <div class="huntNotice">Target: real people, local businesses, travel and staycation communities, and pages that explicitly welcome mutual support. Prioritize genuine engagement over follower count.</div>
+  <div class="huntItem"><span><b>Facebook Pages · follow for follow · Philippines</b><br><small>Find public Pages that openly invite mutual follows</small></span><a href="https://www.google.com/search?q=site%3Afacebook.com%2F%2F+%22follow+for+follow%22+Philippines" target="_blank" rel="noopener">SEARCH ↗</a></div>
+  <div class="huntItem"><span><b>Facebook Page support / page growth groups</b><br><small>Look for public communities that allow Page support exchanges</small></span><a href="https://www.google.com/search?q=Facebook+Page+support+follow+for+follow+Philippines" target="_blank" rel="noopener">SEARCH ↗</a></div>
+  <div class="huntItem"><span><b>Staycation, travel and local business Pages</b><br><small>Potentially relevant pages for genuine audience overlap</small></span><a href="https://www.google.com/search?q=Philippines+staycation+travel+Facebook+Pages" target="_blank" rel="noopener">SEARCH ↗</a></div>
+  <h3 style="color:var(--gold);margin-top:14px">＋ SAVE A PAGE TO REVIEW</h3>
+  <div class="huntGrid">
+   <label class="huntField">Facebook Page name<input id="followPageName" maxlength="120" placeholder="Page or business name"></label>
+   <label class="huntField">Facebook Page URL<input id="followPageUrl" type="url" placeholder="https://facebook.com/..."></label>
+   <label class="huntField huntWide">Notes / where you found it<textarea id="followPageNotes" placeholder="e.g. Public post says open for mutual page support"></textarea></label>
+  </div>
+  <div class="huntActions"><button id="saveFollowPage" class="gold">SAVE FOR REVIEW</button></div>
+  <div id="followPageStatus" class="huntNotice">Saved pages stay in this browser on this device. Review the Page and its rules before contacting.</div>
+  <h3 style="color:var(--gold);margin-top:14px">📋 FOLLOW EXCHANGE TRACKER</h3><div id="followPageList"></div>
+ </section>
  <h3 style="margin-top:16px;color:var(--gold)">➕ Add potential client</h3>
  <div class="huntGrid">
   <label class="huntField">Source group<select id="leadGroup"></select></label>
@@ -368,10 +385,28 @@ $("makeDraft").onclick=()=>{const d=getData();if(!d.text){$("leadAssessment").st
 $("saveLead").onclick=()=>{const d=getData();if(!d.text){$("leadAssessment").style.display="block";$("leadAssessment").textContent="Ilagay muna ang post o inquiry text bago i-save.";return}const r=makeReply(d.text,d.date,d.guests);leads.push({...d,reply:currentDraft||r.reply,status:"For review",savedAt:new Date().toISOString()});persist();$("leadAssessment").style.display="block";$("leadAssessment").textContent="Lead saved locally on this device. Review before contacting."};
 $("copyDraft").onclick=()=>{if(!currentDraft)return;const b=$("copyDraft");navigator.clipboard?.writeText(currentDraft).then(()=>b.textContent="COPIED ✓").catch(()=>{$("draftBox").focus()})};
 $("approveDraft").onclick=()=>{if(!currentDraft){$("leadAssessment").style.display="block";$("leadAssessment").textContent="Generate a reply first.";return}const d=getData(),r=makeReply(d.text,d.date,d.guests);leads.push({...d,reply:currentDraft,status:"Owner approved (not sent)",savedAt:new Date().toISOString()});persist();$("leadAssessment").style.display="block";$("leadAssessment").textContent="Marked approved and saved. Hindi ito ipinadala sa Facebook; copy the reply and send it manually."};
-function open(){ $("huntModal").style.display="block";renderGroups();renderLeads()}
+const followStoreKey="pahingahan_follow_exchange_pages_v1";
+let followPages=[];try{followPages=JSON.parse(localStorage.getItem(followStoreKey)||"[]")}catch(e){}
+function escapeFollow(v){return String(v||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
+function renderFollowPages(){
+ const box=$("followPageList");if(!box)return;
+ box.innerHTML=followPages.length?followPages.slice().reverse().map((p,ri)=>{const i=followPages.length-1-ri;return '<div class="huntItem"><span><b>'+escapeFollow(p.name)+'</b><br><small>'+escapeFollow(p.status)+' · '+escapeFollow(p.notes||"No notes")+'</small><br><a href="'+escapeFollow(p.url)+'" target="_blank" rel="noopener">OPEN PAGE ↗</a></span><span><button data-follow-status="'+i+'">NEXT STATUS</button> <button data-follow-delete="'+i+'">DELETE</button></span></div>'}).join(""):'<p>No Pages saved yet. Search for relevant public Pages and add them for review.</p>';
+ box.querySelectorAll("[data-follow-status]").forEach(b=>b.onclick=()=>{const p=followPages[+b.dataset.followStatus],states=["For review","Relevant · not contacted","Contacted manually","Mutual follow completed","Not a fit"];p.status=states[(states.indexOf(p.status)+1)%states.length];saveFollowPages()});
+ box.querySelectorAll("[data-follow-delete]").forEach(b=>b.onclick=()=>{followPages.splice(+b.dataset.followDelete,1);saveFollowPages()});
+}
+function saveFollowPages(){localStorage.setItem(followStoreKey,JSON.stringify(followPages));renderFollowPages()}
+$("saveFollowPage").onclick=()=>{
+ const name=$("followPageName").value.trim(),url=$("followPageUrl").value.trim(),notes=$("followPageNotes").value.trim(),status=$("followPageStatus");
+ let parsed;try{parsed=new URL(url)}catch(e){status.textContent="Ilagay ang valid Facebook Page link.";return}
+ if(!name||!/^https?:$/.test(parsed.protocol)||!/(^|\\.)facebook\\.com$|(^|\\.)fb\\.com$/.test(parsed.hostname)){status.textContent="Ilagay ang Page name at valid Facebook link.";return}
+ followPages.push({name,url,notes,status:"For review",savedAt:new Date().toISOString()});saveFollowPages();
+ $("followPageName").value="";$("followPageUrl").value="";$("followPageNotes").value="";
+ status.textContent="Saved. Review the Page and contact manually only if mutual support is clearly welcome.";
+};
+function open(){ $("huntModal").style.display="block";renderGroups();renderLeads();renderFollowPages()}
 function close(){ $("huntModal").style.display="none"}
 $("huntClose").onclick=close;$("huntCloseBottom").onclick=close;
-$("clientHunt").onclick=open;
+$("clientHunt").onclick=open;\n$("followFinder").onclick=()=>{open();setTimeout(()=>$("followExchange").scrollIntoView({behavior:"smooth",block:"start"}),80)};
 renderGroups();renderLeads();
 })();
 </script><script>
