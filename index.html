@@ -398,7 +398,7 @@ function saveFollowPages(){localStorage.setItem(followStoreKey,JSON.stringify(fo
 $("saveFollowPage").onclick=()=>{
  const name=$("followPageName").value.trim(),url=$("followPageUrl").value.trim(),notes=$("followPageNotes").value.trim(),status=$("followPageStatus");
  let parsed;try{parsed=new URL(url)}catch(e){status.textContent="Ilagay ang valid Facebook Page link.";return}
- if(!name||!/^https?:$/.test(parsed.protocol)||!/(^|\\.)facebook\\.com$|(^|\\.)fb\\.com$/.test(parsed.hostname)){status.textContent="Ilagay ang Page name at valid Facebook link.";return}
+ if(!name||!/^https?:$/.test(parsed.protocol)||!/(^|\.)facebook\.com$|(^|\.)fb\.com$/.test(parsed.hostname)){status.textContent="Ilagay ang Page name at valid Facebook link.";return}
  followPages.push({name,url,notes,status:"For review",savedAt:new Date().toISOString()});saveFollowPages();
  $("followPageName").value="";$("followPageUrl").value="";$("followPageNotes").value="";
  status.textContent="Saved. Review the Page and contact manually only if mutual support is clearly welcome.";
