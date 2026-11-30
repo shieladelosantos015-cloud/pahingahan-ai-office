@@ -453,7 +453,7 @@ async function refresh(){
 }
 function renderMiaPosts(posts){
  const box=$("miaPostList");if(!box)return;
- box.innerHTML=posts.length?posts.map(p=>'<div class="taskRow"><b>POST #'+p.id+' · '+escapeHtml(p.status.replace(/_/g," ").toUpperCase())+'</b><p style="white-space:pre-wrap">'+escapeHtml(p.caption)+'</p>'+(p.image_url?'<p><a href="'+escapeHtml(p.image_url)+'" target="_blank" rel="noopener">VIEW IMAGE ↗</a></p>':'')+(p.status==="pending_approval"?'<div class="huntActions"><button class="gold" data-publish-mia="'+p.id+'">APPROVE & PUBLISH</button></div>':'')+(p.facebook_post_id?'<small>Facebook ID: '+escapeHtml(p.facebook_post_id)+'</small>':'')+'</div>').join(""):'<p>No post drafts yet.</p>';
+ box.innerHTML=posts.length?posts.map(p=>'<div class="taskRow"><b>POST #'+p.id+' · '+escapeHtml(p.status.replace(/_/g," ").toUpperCase())+'</b><p style="white-space:pre-wrap">'+escapeHtml(p.caption)+'</p>'+(p.image_url?'<p><a href="'+escapeHtml(p.image_url)+'" target="_blank" rel="noopener">VIEW IMAGE ↗</a></p>':'')+(p.status==="pending_approval"?'<div class="huntActions"><button class="gold" data-publish-mia="'+p.id+'">APPROVE & PUBLISH</button><button data-reject-mia="'+p.id+'">NOT APPROVED</button></div>':'')+(p.facebook_post_id?'<small>Facebook ID: '+escapeHtml(p.facebook_post_id)+'</small>':'')+'</div>').join(""):'<p>No post drafts yet.</p>';
 }
 $("miaGeneratePost").onclick=async()=>{
  const brief=$("miaPostBrief").value.trim(),image_url=$("miaPostImage").value.trim(),statusBox=$("miaPostStatus");
