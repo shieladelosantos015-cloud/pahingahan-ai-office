@@ -5,7 +5,10 @@ const HANDOFF =
 
 export default {
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(runManagerRoutine(env));
+    ctx.waitUntil(Promise.all([
+      runManagerRoutine(env),
+      runDailyMarketingRoutine(env)
+    ]));
   },
 
   async fetch(request, env, ctx) {
@@ -80,6 +83,91 @@ async function runManagerRoutine(env) {
     console.log(details);
   } catch (error) {
     console.error("Manager routine failed:", error && error.message);
+  }
+}
+
+async function runDailyMarketingRoutine(env) {
+  if (!env.DB || !env.AI || typeof env.AI.run !== "function") {
+    console.error("Daily Mia routine skipped: DB or Workers AI binding is missing.");
+    return;
+  }
+
+  try {
+    await ensureMarketingPostsTable(env);
+    const [leadRows, postRows, recentRows] = await Promise.all([
+      env.DB.prepare("SELECT status, source, COUNT(*) AS total FROM leads GROUP BY status, source").all(),
+      env.DB.prepare("SELECT status, COUNT(*) AS total FROM marketing_posts GROUP BY status").all(),
+      env.DB.prepare("SELECT action, COUNT(*) AS total FROM activity_logs WHERE created_at >= datetime('now', '-7 days') GROUP BY action").all()
+    ]);
+
+    const leadSummary = (leadRows.results || []).map(row => ({
+      status: row.status || "unknown",
+      source: row.source || "unspecified",
+      total: Number(row.total) || 0
+    }));
+    const postSummary = (postRows.results || []).map(row => ({
+      status: row.status || "unknown",
+      total: Number(row.total) || 0
+    }));
+    const activitySummary = (recentRows.results || []).map(row => ({
+      action: row.action || "unknown",
+      total: Number(row.total) || 0
+    }));
+    const date = new Intl.DateTimeFormat("en-PH", {
+      timeZone: "Asia/Manila", dateStyle: "full"
+    }).format(new Date());
+
+    const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
+      messages: [
+        {
+          role: "system",
+          content: "You are Mia, Marketing Manager of Pahingahan Staycation. Create a concise daily organic-growth operations report in natural Filipino/Taglish. Prioritize relevant Facebook Groups and ethical follow-to-follow discovery. Use only the database summaries supplied. Do not claim to have searched Facebook, found or verified any current groups/pages, checked follower counts, or contacted anyone. If prospect data is absent, say that live prospects still need to be researched and saved by the owner. Never invent group names, page names, URLs, follower counts, engagement metrics, or campaign results. No scraping, auto-joining, auto-following, mass messaging, fake followers, or spam. Include: (1) what the recorded data says, (2) today's practical group-research actions, (3) today's relevant-page/follow-to-follow actions, (4) one measurable KPI, and (5) a clear note of what requires owner review. Keep it actionable and under 300 words."
+        },
+        {
+          role: "user",
+          content: "Daily report date (Philippine time): " + date +
+            "\nRecorded lead summary: " + JSON.stringify(leadSummary) +
+            "\nMarketing post summary: " + JSON.stringify(postSummary) +
+            "\nOffice activity summary for the last 7 days: " + JSON.stringify(activitySummary)
+        }
+      ]
+    });
+
+    function extractText(value, depth) {
+      if (typeof value === "string") return value;
+      if (!value || typeof value !== "object" || depth > 5) return "";
+      if (typeof value.response === "string") return value.response;
+      if (typeof value.output_text === "string") return value.output_text;
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          const found = extractText(item, depth + 1);
+          if (found) return found;
+        }
+      } else {
+        for (const key of ["result", "output", "content", "message", "text"]) {
+          if (value[key] !== undefined) {
+            const found = extractText(value[key], depth + 1);
+            if (found) return found;
+          }
+        }
+      }
+      return "";
+    }
+
+    const report = extractText(result, 0).trim();
+    if (!report) throw new Error("Workers AI returned no readable daily marketing report.");
+
+    await env.DB.prepare(
+      "INSERT INTO agent_memory (agent_name, memory) VALUES (?, ?)"
+    ).bind("Marketing Department", "MIA DAILY GROWTH REPORT · " + date + "\\n" + report.slice(0, 3800)).run();
+
+    await env.DB.prepare(
+      "INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)"
+    ).bind("Marketing Department", "Daily marketing report generated", "Mia generated the daily organic-growth report for " + date + ". This report uses recorded office data and does not represent live Facebook prospect discovery.").run();
+
+    console.log("Mia daily marketing report generated for " + date + ".");
+  } catch (error) {
+    console.error("Daily Mia routine failed:", error && error.message);
   }
 }
 
