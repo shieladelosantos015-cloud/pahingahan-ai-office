@@ -693,9 +693,27 @@ function buildFairviewFaqReply(message) {
   return "Thank you po for your interest sa The Trees Fairview! 😊 " + rate + " " + amenities + " For booking, pakibigay po ang preferred date at number of guests para maipasa namin sa owner/admin ang availability check.";
 }
 
+function isLegitimacyConcern(message) {
+  const s = String(message || "").toLowerCase();
+  return hasAny(s, [
+    "scam ba", "scammer", "scam kayo", "is this a scam", "is this legit",
+    "legit ba", "legitimate ba", "totoo ba kayo", "totoo ba ito",
+    "fake ba", "peke ba", "manloloko", "modus ba", "modus",
+    "safe ba magbook", "safe ba mag book", "how can i trust",
+    "can i trust", "trustworthy ba", "legit kayo", "proof na legit",
+    "proof of legitimacy", "are you real", "real ba kayo"
+  ]);
+}
+
+function buildLegitimacyReply(selectedProperty) {
+  const propertyName = selectedProperty === "fairview" ? "The Trees Fairview" : "Pahingahan Tagaytay";
+  return "Naiintindihan po namin ang concern ninyo. 😊 Marami na rin pong online scams kaya tama lang na mag-ingat at mag-verify muna. Ang inquiry ninyo ay tungkol sa " + propertyName + ". Maaari po muna kayong humingi sa amin ng available actual photos/videos at complete booking details para masuri ninyo. Ipa-confirm din po muna sa owner/admin ang availability at official payment instructions bago magpadala ng anumang bayad. Huwag po munang magbayad sa account o number na hindi direktang kinumpirma ng owner/admin sa page conversation. Walang pressure na mag-book agad—welcome po kayong magtanong muna. ❤️";
+}
+
 async function buildMessengerReplyCore(message, env, senderId) {
   const lowerMessage = String(message || '').toLowerCase();
   const selectedProperty = await getSelectedStaycationProperty(env, senderId, message);
+  if (isLegitimacyConcern(message)) return buildLegitimacyReply(selectedProperty);
   if (selectedProperty === "fairview") return buildFairviewFaqReply(message);
   if (asksMonthlyAvailability(message)) {
     try {
