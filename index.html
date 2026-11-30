@@ -175,6 +175,12 @@ button:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px
  <h3 style="margin-top:16px;color:var(--gold)">🔎 PUBLIC LEAD SEARCH</h3>
  <p>Mga shortcut para maghanap ng public posts at Pages. Buksan ang resulta, basahin ang post, at idagdag lamang ang relevant inquiry sa Lead Finder.</p>
  <div class="huntNotice">Search links lang ito—hindi awtomatikong kumukuha ng posts o nagbabasa ng private/group-only content. Sundin ang rules ng bawat platform at makipag-ugnayan lamang kung angkop at pinapayagan.</div>
+ <section id="miaLiveProspects" style="margin:16px 0;padding:13px;border:1px solid #718365;border-radius:12px;background:#101d15">
+  <h3 style="color:var(--gold);margin:0 0 7px">🤖 MIA · LIVE PUBLIC PROSPECTS</h3>
+  <p>Automated public-web discovery · Fairview first, then Quezon City and Tagaytay. Maximum 2 basic searches per Philippine day. Results are suggestions only and require human review.</p>
+  <div id="miaSearchUsage" class="huntNotice">Search usage will appear when the Office connects.</div>
+  <div id="miaProspectList"><p>Connect to the Office to load saved public results.</p></div>
+ </section>
  <div class="huntItem"><span><b>Staycation seekers · Quezon City</b><br><small>Public web results mentioning QC staycation requests</small></span><a href="https://www.google.com/search?q=site%3Afacebook.com%2Fgroups+%22looking+for+staycation%22+%22Quezon+City%22" target="_blank" rel="noopener">SEARCH ↗</a></div>
  <div class="huntItem"><span><b>Staycation recommendations · Metro Manila</b><br><small>People asking for recommendations</small></span><a href="https://www.google.com/search?q=site%3Afacebook.com+staycation+recommendations+%22Metro+Manila%22" target="_blank" rel="noopener">SEARCH ↗</a></div>
  <div class="huntItem"><span><b>Affordable staycation · QC / Manila</b><br><small>Budget-conscious public inquiries</small></span><a href="https://www.google.com/search?q=site%3Afacebook.com+%22affordable+staycation%22+Quezon+City+OR+Manila" target="_blank" rel="noopener">SEARCH ↗</a></div>
@@ -476,6 +482,8 @@ async function refresh(){
   list.innerHTML=data.tasks.length?data.tasks.map(t=>'<div class="taskRow"><b>#'+t.id+' · '+escapeHtml(t.title)+'</b><br><small>'+escapeHtml(t.assigned_agent||"Unassigned")+' · '+escapeHtml(t.priority)+' · '+escapeHtml(t.status)+'</small>'+(t.description?'<p>'+escapeHtml(t.description)+'</p>':'')+'<div class="huntActions">'+(t.assigned_agent==="Customer Relations"&&t.status!=="completed"?'<button data-run-agent="'+t.id+'" class="gold">RUN CUSTOMER RELATIONS</button>':'')+(t.assigned_agent==="Marketing Department"&&t.status!=="completed"?'<button data-run-marketing="'+t.id+'" class="gold">RUN MIA · MARKETING</button>':'')+'<button data-task-status="'+t.id+'" data-status="in_progress">START</button><button data-task-status="'+t.id+'" data-status="completed">COMPLETE</button><button data-task-status="'+t.id+'" data-status="blocked">BLOCK</button></div></div>').join(""):'<p style="color:#b7c4ad">No cloud tasks yet.</p>';
   const postData=await api("/api/office/marketing/posts");
   renderMiaPosts(postData.posts||[]);
+  const prospectData=await api("/api/office/marketing/prospects");
+  renderMiaProspects(prospectData.prospects||[],prospectData.daily_usage,prospectData.daily_limit||2);
   const inquiryList=$("bookingInquiryList");
   const inquiries=data.booking_inquiries||[];
   inquiryList.innerHTML=inquiries.length?inquiries.map(b=>'<div class="taskRow"><b>#'+b.id+' · '+escapeHtml(b.client_name||"Waiting for client details")+'</b><br><small>'+escapeHtml(b.requested_date)+' · '+escapeHtml(b.guests||"—")+' guest(s) · '+escapeHtml(b.status)+'</small>'+(b.status==="awaiting_owner_payment"?'<p>Review payment with the client before confirming.</p><div class="huntActions"><button class="gold" data-confirm-booking="'+b.id+'">CONFIRM PAYMENT & BOOK</button></div>':'')+'</div>').join(""):'<p>No booking inquiries yet.</p>';
@@ -483,6 +491,13 @@ async function refresh(){
   if(latestOutput&&$("agentWorkOutput").textContent==="Completed AI-generated work will appear here.") $("agentWorkOutput").textContent=latestOutput.memory;
   showStatus("Connected to Cloudflare D1 · "+data.tasks.length+" task(s) loaded.",true);
  }catch(e){showStatus("Connection error: "+e.message);list.innerHTML=""}
+}
+
+function renderMiaProspects(items,usage,limit){
+ const usageBox=$("miaSearchUsage"),box=$("miaProspectList");if(!box||!usageBox)return;
+ const count=Number(usage&&usage.query_count)||0,credits=Number(usage&&usage.credits_used)||0;
+ usageBox.textContent="Today: "+count+"/"+limit+" searches used · "+credits+" Tavily credit(s) recorded · Philippine time. Results are not endorsements or verified client requests.";
+ box.innerHTML=items.length?items.map(p=>'<div class="taskRow"><b>'+escapeHtml(String(p.prospect_type||"prospect").toUpperCase())+' · '+escapeHtml(p.title||"Facebook result")+'</b><br><small>'+escapeHtml(p.status||"needs review")+' · '+escapeHtml(p.discovered_at||"")+'</small>'+(p.snippet?'<p>'+escapeHtml(p.snippet)+'</p>':'')+'<div class="huntActions"><a href="'+escapeHtml(p.url)+'" target="_blank" rel="noopener">OPEN PUBLIC RESULT ↗</a></div></div>').join(""):'<p>No public Facebook results saved yet. Mia will check again on the next scheduled run.</p>';
 }
 function renderMiaPosts(posts){
  const box=$("miaPostList");if(!box)return;
