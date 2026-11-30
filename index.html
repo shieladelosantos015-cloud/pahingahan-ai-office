@@ -479,7 +479,7 @@ async function refresh(){
   const inquiryList=$("bookingInquiryList");
   const inquiries=data.booking_inquiries||[];
   inquiryList.innerHTML=inquiries.length?inquiries.map(b=>'<div class="taskRow"><b>#'+b.id+' · '+escapeHtml(b.client_name||"Waiting for client details")+'</b><br><small>'+escapeHtml(b.requested_date)+' · '+escapeHtml(b.guests||"—")+' guest(s) · '+escapeHtml(b.status)+'</small>'+(b.status==="awaiting_owner_payment"?'<p>Review payment with the client before confirming.</p><div class="huntActions"><button class="gold" data-confirm-booking="'+b.id+'">CONFIRM PAYMENT & BOOK</button></div>':'')+'</div>').join(""):'<p>No booking inquiries yet.</p>';
-  const latestOutput=(data.memories||[]).find(m=>(m.agent_name==="Customer Relations"||m.agent_name==="Marketing Department")&&String(m.memory||"").startsWith("Output for task #"));
+  const latestOutput=(data.memories||[]).find(m=>(m.agent_name==="Customer Relations"||m.agent_name==="Marketing Department")&&(String(m.memory||"").startsWith("Output for task #")||String(m.memory||"").startsWith("MIA DAILY GROWTH REPORT")));
   if(latestOutput&&$("agentWorkOutput").textContent==="Completed AI-generated work will appear here.") $("agentWorkOutput").textContent=latestOutput.memory;
   showStatus("Connected to Cloudflare D1 · "+data.tasks.length+" task(s) loaded.",true);
  }catch(e){showStatus("Connection error: "+e.message);list.innerHTML=""}
