@@ -881,8 +881,37 @@ async function handleOfficeApi(request, env) {
       const prospect = await env.DB.prepare("SELECT id FROM marketing_prospects WHERE id = ?").bind(prospectId).first();
       if (!prospect) return json({ error: "Prospect not found." }, 404);
       await env.DB.prepare("UPDATE marketing_prospects SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(status, prospectId).run();
+
+      // Owner-approved relevant prospects are handed to Messaging Team as a draft task.
+      // This does not send an unsolicited message; the team prepares a draft for owner review.
+      let handoff = null;
+      if (status === "relevant") {
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS prospect_handoffs (prospect_id INTEGER PRIMARY KEY, task_id INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+        const existingHandoff = await env.DB.prepare("SELECT task_id FROM prospect_handoffs WHERE prospect_id = ?").bind(prospectId).first();
+        if (!existingHandoff) {
+          const details = await env.DB.prepare("SELECT prospect_type, title, url, snippet FROM marketing_prospects WHERE id = ?").bind(prospectId).first();
+          const taskTitle = "Review approved prospect and prepare outreach draft: " + String(details && details.title || ("Prospect #" + prospectId)).slice(0, 120);
+          const taskDescription = [
+            "Owner-reviewed public prospect marked relevant by the owner.",
+            "Prepare a personalized, respectful message draft for owner review only.",
+            "Do not send a message, contact the person, join a group, or follow a page automatically.",
+            "Prospect type: " + String(details && details.prospect_type || "unknown"),
+            "Title: " + String(details && details.title || ""),
+            "Public URL: " + String(details && details.url || ""),
+            "Search snippet: " + String(details && details.snippet || "").slice(0, 1200)
+          ].join("\\n");
+          const task = await env.DB.prepare("INSERT INTO tasks (title, description, assigned_agent, status, priority) VALUES (?, ?, 'Messaging Team', 'pending', 'normal')").bind(taskTitle, taskDescription).run();
+          const taskId = task.meta && task.meta.last_row_id;
+          await env.DB.prepare("INSERT INTO prospect_handoffs (prospect_id, task_id) VALUES (?, ?)").bind(prospectId, taskId || null).run();
+          handoff = { created: true, task_id: taskId || null, assigned_agent: "Messaging Team" };
+          await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Prospect handed to Messaging Team", "Prospect #" + prospectId + " -> Messaging Team task #" + (taskId || "pending") + ". Draft only; owner review required before any outreach.").run();
+        } else {
+          handoff = { created: false, task_id: existingHandoff.task_id, assigned_agent: "Messaging Team" };
+        }
+      }
+
       await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Prospect reviewed", "Public prospect #" + prospectId + " marked " + status + ".").run();
-      return json({ ok: true, prospect_id: prospectId, status });
+      return json({ ok: true, prospect_id: prospectId, status, handoff });
     }
 
     if (request.method === "GET" && path === "/api/office/marketing/posts") {
