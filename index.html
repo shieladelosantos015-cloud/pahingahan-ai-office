@@ -155,8 +155,24 @@ button:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px
  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><div class="eyebrow">PAHINGAHAN · CLIENT HUNTING</div><h2>Lead Finder & Reply Desk</h2></div><button id="huntClose">CLOSE ✕</button></div>
  <p>Assisted prospecting workspace. Ilagay ang public post details o inquiry na ikaw mismo ang may access. Gumagawa ito ng draft reply at lead record sa browser na ito.</p>
  <div class="huntNotice">Hindi nito awtomatikong sini-scan ang Facebook Groups o nagpapadala ng messages. Ang “Approve” ay internal approval lamang; ikaw ang magko-copy at magpapadala sa Facebook.</div>
- <h3>🎯 Target Facebook Groups (9)</h3><div id="groupList"></div>
- <h3 style="margin-top:16px;color:var(--gold)">🔎 Public Lead Search</h3>
+ <h3>🎯 FACEBOOK GROUPS · PRIORITY</h3>
+ <p>Unahin ang groups kung saan naghahanap ang mga tao ng staycation, Tagaytay getaway, family outing, at weekend accommodation. Open the group, review its rules, and save only relevant communities.</p>
+ <div id="groupList"></div>
+ <div class="huntNotice">Group discovery shortcuts lang ito. Hindi awtomatikong sumasali, nagbabasa ng private posts, o nagpo-post si Mia. Ikaw ang magre-review ng group rules at magde-decide kung sasali o magpo-promote.</div>
+ <div class="huntItem"><span><b>Staycation / resort recommendations · Philippines</b><br><small>Search public Facebook Groups</small></span><a href="https://www.facebook.com/search/groups/?q=staycation%20resort%20recommendations%20Philippines" target="_blank" rel="noopener">SEARCH GROUPS ↗</a></div>
+ <div class="huntItem"><span><b>Tagaytay travel and staycation</b><br><small>People planning Tagaytay trips and overnight stays</small></span><a href="https://www.facebook.com/search/groups/?q=Tagaytay%20travel%20staycation" target="_blank" rel="noopener">SEARCH GROUPS ↗</a></div>
+ <div class="huntItem"><span><b>Metro Manila staycation seekers</b><br><small>Nearby audience for weekend getaways</small></span><a href="https://www.facebook.com/search/groups/?q=Metro%20Manila%20staycation" target="_blank" rel="noopener">SEARCH GROUPS ↗</a></div>
+ <div class="huntItem"><span><b>Travel, family outing and barkada trips</b><br><small>Relevant communities for leisure and group trips</small></span><a href="https://www.facebook.com/search/groups/?q=Philippines%20travel%20family%20outing%20barkada" target="_blank" rel="noopener">SEARCH GROUPS ↗</a></div>
+ <h3 style="color:var(--gold);margin-top:14px">＋ SAVE A GROUP TO REVIEW</h3>
+ <div class="huntGrid">
+  <label class="huntField">Facebook Group name<input id="huntGroupName" maxlength="140" placeholder="Group name"></label>
+  <label class="huntField">Facebook Group URL<input id="huntGroupUrl" type="url" placeholder="https://facebook.com/groups/..."></label>
+  <label class="huntField huntWide">Rules / notes<textarea id="huntGroupNotes" placeholder="e.g. Allows staycation recommendations; no direct selling"></textarea></label>
+ </div>
+ <div class="huntActions"><button id="saveHuntGroup" class="gold">SAVE GROUP</button></div>
+ <div id="huntGroupStatus" class="huntNotice">Saved groups stay in this browser on this device.</div>
+ <h3 style="color:var(--gold);margin-top:14px">📋 GROUP TRACKER</h3><div id="huntGroupTracker"></div>
+ <h3 style="margin-top:16px;color:var(--gold)">🔎 PUBLIC LEAD SEARCH</h3>
  <p>Mga shortcut para maghanap ng public posts at Pages. Buksan ang resulta, basahin ang post, at idagdag lamang ang relevant inquiry sa Lead Finder.</p>
  <div class="huntNotice">Search links lang ito—hindi awtomatikong kumukuha ng posts o nagbabasa ng private/group-only content. Sundin ang rules ng bawat platform at makipag-ugnayan lamang kung angkop at pinapayagan.</div>
  <div class="huntItem"><span><b>Staycation seekers · Quezon City</b><br><small>Public web results mentioning QC staycation requests</small></span><a href="https://www.google.com/search?q=site%3Afacebook.com%2Fgroups+%22looking+for+staycation%22+%22Quezon+City%22" target="_blank" rel="noopener">SEARCH ↗</a></div>
@@ -391,6 +407,23 @@ $("makeDraft").onclick=()=>{const d=getData();if(!d.text){$("leadAssessment").st
 $("saveLead").onclick=()=>{const d=getData();if(!d.text){$("leadAssessment").style.display="block";$("leadAssessment").textContent="Ilagay muna ang post o inquiry text bago i-save.";return}const r=makeReply(d.text,d.date,d.guests);leads.push({...d,reply:currentDraft||r.reply,status:"For review",savedAt:new Date().toISOString()});persist();$("leadAssessment").style.display="block";$("leadAssessment").textContent="Lead saved locally on this device. Review before contacting."};
 $("copyDraft").onclick=()=>{if(!currentDraft)return;const b=$("copyDraft");navigator.clipboard?.writeText(currentDraft).then(()=>b.textContent="COPIED ✓").catch(()=>{$("draftBox").focus()})};
 $("approveDraft").onclick=()=>{if(!currentDraft){$("leadAssessment").style.display="block";$("leadAssessment").textContent="Generate a reply first.";return}const d=getData(),r=makeReply(d.text,d.date,d.guests);leads.push({...d,reply:currentDraft,status:"Owner approved (not sent)",savedAt:new Date().toISOString()});persist();$("leadAssessment").style.display="block";$("leadAssessment").textContent="Marked approved and saved. Hindi ito ipinadala sa Facebook; copy the reply and send it manually."};
+const groupStoreKey="pahingahan_group_tracker_v1";
+let trackedGroups=[];try{trackedGroups=JSON.parse(localStorage.getItem(groupStoreKey)||"[]")}catch(e){}
+function saveTrackedGroups(){localStorage.setItem(groupStoreKey,JSON.stringify(trackedGroups));renderTrackedGroups()}
+function renderTrackedGroups(){
+ const box=$("huntGroupTracker");if(!box)return;
+ box.innerHTML=trackedGroups.length?trackedGroups.slice().reverse().map((g,ri)=>{const i=trackedGroups.length-1-ri;return '<div class="huntItem"><span><b>'+escapeFollow(g.name)+'</b><br><small>'+escapeFollow(g.status)+' · '+escapeFollow(g.notes||"No notes")+'</small><br><a href="'+escapeFollow(g.url)+'" target="_blank" rel="noopener">OPEN GROUP ↗</a></span><span><button data-group-status="'+i+'">NEXT STATUS</button> <button data-group-delete="'+i+'">DELETE</button></span></div>'}).join(""):'<p>No groups saved yet. Search for relevant groups and add them here.</p>';
+ box.querySelectorAll("[data-group-status]").forEach(b=>b.onclick=()=>{const g=trackedGroups[+b.dataset.groupStatus],states=["For review","Rules checked","Joined by owner","Promotion allowed","Not a fit"];g.status=states[(states.indexOf(g.status)+1)%states.length];saveTrackedGroups()});
+ box.querySelectorAll("[data-group-delete]").forEach(b=>b.onclick=()=>{trackedGroups.splice(+b.dataset.groupDelete,1);saveTrackedGroups()});
+}
+$("saveHuntGroup").onclick=()=>{
+ const name=$("huntGroupName").value.trim(),url=$("huntGroupUrl").value.trim(),notes=$("huntGroupNotes").value.trim(),status=$("huntGroupStatus");
+ let parsed;try{parsed=new URL(url)}catch(e){status.textContent="Ilagay ang valid Facebook Group link.";return}
+ if(!name||!/^https?:$/.test(parsed.protocol)||!/(^|\\.)facebook\\.com$|(^|\\.)fb\\.com$/.test(parsed.hostname)){status.textContent="Ilagay ang Group name at valid Facebook link.";return}
+ trackedGroups.push({name,url,notes,status:"For review",savedAt:new Date().toISOString()});saveTrackedGroups();
+ $("huntGroupName").value="";$("huntGroupUrl").value="";$("huntGroupNotes").value="";
+ status.textContent="Group saved. Check its rules before joining or promoting.";
+};
 const followStoreKey="pahingahan_follow_exchange_pages_v1";
 let followPages=[];try{followPages=JSON.parse(localStorage.getItem(followStoreKey)||"[]")}catch(e){}
 function escapeFollow(v){return String(v||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
@@ -409,11 +442,11 @@ $("saveFollowPage").onclick=()=>{
  $("followPageName").value="";$("followPageUrl").value="";$("followPageNotes").value="";
  status.textContent="Saved. Review the Page and contact manually only if mutual support is clearly welcome.";
 };
-function open(){ $("huntModal").style.display="block";renderGroups();renderLeads();renderFollowPages()}
+function open(){ $("huntModal").style.display="block";renderGroups();renderLeads();renderTrackedGroups();renderFollowPages()}
 function close(){ $("huntModal").style.display="none"}
 $("huntClose").onclick=close;$("huntCloseBottom").onclick=close;
 $("clientHunt").onclick=open;\n$("followFinder").onclick=()=>{open();setTimeout(()=>$("followExchange").scrollIntoView({behavior:"smooth",block:"start"}),80)};
-renderGroups();renderLeads();
+renderGroups();renderLeads();renderTrackedGroups();
 })();
 </script><script>
 (()=>{
