@@ -5,10 +5,15 @@ const HANDOFF =
 
 export default {
   async scheduled(controller, env, ctx) {
+    // Dedicated 5:00 AM Philippine-time cron runs Mia's public prospect research only.
+    // The existing 9:00 AM cron continues the manager and daily marketing routines.
+    if (controller.cron === "0 21 * * *") {
+      ctx.waitUntil(runMiaProspectSearch(env));
+      return;
+    }
     ctx.waitUntil(Promise.all([
       runManagerRoutine(env),
-      runDailyMarketingRoutine(env),
-      runMiaProspectSearch(env)
+      runDailyMarketingRoutine(env)
     ]));
   },
 
