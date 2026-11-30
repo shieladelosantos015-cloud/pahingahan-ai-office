@@ -132,7 +132,7 @@ async function runDailyMarketingRoutine(env) {
           content: "Daily report date (Philippine time): " + date +
             "\nRecorded lead summary: " + JSON.stringify(leadSummary) +
             "\nMarketing post summary: " + JSON.stringify(postSummary) +
-            "\nPublic Facebook prospect results (unverified; owner review required): " + JSON.stringify(prospectRows.results || []) +
+            "\nPublic Facebook prospect results (unverified; owner review required): " + JSON.stringify((prospectRows.results || []).slice(0, 12).map(row => ({ prospect_type: row.prospect_type, status: row.status, title: row.title, url: row.url, snippet: String(row.snippet || "").slice(0, 350) }))) +
             "\nLatest prospect search usage: " + JSON.stringify(searchUsage || null) +
             "\nOffice activity summary for the last 7 days: " + JSON.stringify(activitySummary)
         }
