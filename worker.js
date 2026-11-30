@@ -341,6 +341,20 @@ function constantTimeEqual(a, b) {
   return result === 0;
 }
 
+async function ensureMessengerTables(env) {
+  if (!env.DB) return;
+  const statements = [
+    "CREATE TABLE IF NOT EXISTS messenger_preferences (sender_id TEXT PRIMARY KEY, language TEXT NOT NULL DEFAULT 'filipino', updated_at TEXT DEFAULT CURRENT_TIMESTAMP)",
+    "CREATE TABLE IF NOT EXISTS messenger_property_preferences (sender_id TEXT PRIMARY KEY, property_key TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)",
+    "CREATE TABLE IF NOT EXISTS booking_inquiries (id INTEGER PRIMARY KEY AUTOINCREMENT, sender_id TEXT NOT NULL, requested_date TEXT NOT NULL, client_name TEXT, guests INTEGER, status TEXT NOT NULL DEFAULT 'awaiting_details', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)"
+  ];
+  if (typeof env.DB.batch === "function") {
+    await env.DB.batch(statements.map((sql) => env.DB.prepare(sql)));
+  } else {
+    for (const sql of statements) await env.DB.prepare(sql).run();
+  }
+}
+
 async function processWebhookEvents(body, env) {
   if (body.object !== "page" || !Array.isArray(body.entry)) {
     console.warn("Messenger webhook ignored: unexpected object or missing entries.", JSON.stringify({
@@ -349,54 +363,57 @@ async function processWebhookEvents(body, env) {
     }));
     return;
   }
-
-  console.log("Messenger event processing started:", JSON.stringify({ entryCount: body.entry.length }));
-  let processedCount = 0;
-  let skippedCount = 0;
-
+  const events = [];
   for (const entry of body.entry) {
     for (const event of entry.messaging || []) {
-      const senderId = event.sender && event.sender.id;
+      if (!event || !event.sender || !event.sender.id || (event.message && event.message.is_echo)) continue;
+      if (!event.message && !event.postback) continue;
+      events.push(event);
+    }
+  }
+  console.log("Messenger event processing started:", JSON.stringify({ entryCount: body.entry.length, customerEventCount: events.length }));
+  if (!events.length) return;
+  if (env.DB) {
+    try { await ensureMessengerTables(env); }
+    catch (error) { console.error("Messenger table initialization failed:", error && error.message); }
+  }
+  let processedCount = 0;
+  let failedCount = 0;
+  for (const event of events) {
+    const senderId = event.sender.id;
+    try {
+      const incoming = event.message && event.message.text;
+      const postbackText = event.postback && (event.postback.title || event.postback.payload);
+      console.log("Messenger inbound event accepted:", JSON.stringify({
+        hasText: Boolean(incoming && incoming.trim()),
+        hasPostback: Boolean(event.postback),
+        hasAttachments: Boolean(event.message && event.message.attachments && event.message.attachments.length)
+      }));
+      const messageText = incoming && incoming.trim() ? incoming.trim() : (postbackText || "");
+      const reply = messageText
+        ? await buildMessengerReply(messageText, env, senderId)
+        : "Salamat po sa pag-message! Maaari po bang i-type ang inyong tanong para matulungan namin kayo?";
+      await sendMessengerReply(senderId, reply, env);
+      processedCount++;
+      console.log("Messenger reply sent successfully.");
+    } catch (error) {
+      failedCount++;
+      const detail = String(error && error.message || error || "Unknown error");
+      console.error("Messenger event error:", detail.slice(0, 500));
+      if (/too many subrequests/i.test(detail)) {
+        console.error("Messenger fallback skipped because the Worker subrequest quota was exhausted.");
+        continue;
+      }
       try {
-        if (!senderId || (event.message && event.message.is_echo)) {
-          skippedCount++;
-          console.log("Messenger event skipped:", JSON.stringify({
-            hasSender: Boolean(senderId),
-            isEcho: Boolean(event.message && event.message.is_echo)
-          }));
-          continue;
-        }
-
-        const incoming = event.message && event.message.text;
-        console.log("Messenger inbound event accepted:", JSON.stringify({
-          hasText: Boolean(incoming && incoming.trim()),
-          hasPostback: Boolean(event.postback),
-          hasAttachments: Boolean(event.message && event.message.attachments && event.message.attachments.length)
-        }));
-        const reply = incoming && incoming.trim()
-          ? await buildMessengerReply(incoming.trim(), env, senderId)
-          : "Salamat po sa pag-message! Maaari po bang i-type ang inyong tanong para matulungan namin kayo?";
-
-        await sendMessengerReply(senderId, reply, env);
-        processedCount++;
-        console.log("Messenger reply sent successfully.");
-      } catch (error) {
-        console.error("Messenger event error:", error && error.message);
-        try {
-          if (senderId) {
-            await sendMessengerReply(senderId, "Pasensya na po, may temporary issue sa pag-check ng message ninyo. Pakisubukan po ulit mamaya. 😊", env);
-            console.log("Messenger fallback reply sent successfully.");
-          }
-        } catch (sendError) {
-          console.error("Messenger fallback reply failed:", sendError && sendError.message);
-        }
+        await sendMessengerReply(senderId, "Pasensya na po, may temporary issue sa pag-check ng message ninyo. Pakisubukan po ulit mamaya. 😊", env);
+        console.log("Messenger fallback reply sent successfully.");
+      } catch (sendError) {
+        console.error("Messenger fallback reply failed:", sendError && sendError.message);
       }
     }
   }
-
-  console.log("Messenger event processing finished:", JSON.stringify({ processedCount, skippedCount }));
+  console.log("Messenger event processing finished:", JSON.stringify({ processedCount, failedCount }));
 }
-
 function extractRequestedDate(message) {
   const text = String(message || "").toLowerCase();
   let match = text.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/);
@@ -437,8 +454,12 @@ async function ensureBookingInquiriesTable(env) {
 }
 
 async function getActiveBookingInquiry(env, senderId) {
-  await ensureBookingInquiriesTable(env);
-  return await env.DB.prepare("SELECT * FROM booking_inquiries WHERE sender_id = ? AND status IN ('awaiting_details','awaiting_owner_payment') ORDER BY id DESC LIMIT 1").bind(senderId).first();
+  try {
+    return await env.DB.prepare("SELECT * FROM booking_inquiries WHERE sender_id = ? AND status IN ('awaiting_details','awaiting_owner_payment') ORDER BY id DESC LIMIT 1").bind(senderId).first();
+  } catch (error) {
+    console.error("Active booking inquiry lookup failed:", error && error.message);
+    return null;
+  }
 }
 
 function parseBookingDetails(message) {
@@ -637,9 +658,13 @@ async function sendMessengerImage(recipientId, imageUrl, env) {
 
 async function getMessengerLanguage(env, senderId) {
   if (!env.DB) return "filipino";
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS messenger_preferences (sender_id TEXT PRIMARY KEY, language TEXT NOT NULL DEFAULT 'filipino', updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
-  const row = await env.DB.prepare("SELECT language FROM messenger_preferences WHERE sender_id = ?").bind(senderId).first();
-  return row && row.language === "english" ? "english" : "filipino";
+  try {
+    const row = await env.DB.prepare("SELECT language FROM messenger_preferences WHERE sender_id = ?").bind(senderId).first();
+    return row && row.language === "english" ? "english" : "filipino";
+  } catch (error) {
+    console.error("Messenger language lookup failed:", error && error.message);
+    return "filipino";
+  }
 }
 
 function requestsEnglish(message) {
@@ -675,7 +700,6 @@ async function buildMessengerReply(message, env, senderId) {
   try {
     if (requestsEnglish(message)) {
       if (env.DB) {
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS messenger_preferences (sender_id TEXT PRIMARY KEY, language TEXT NOT NULL DEFAULT 'filipino', updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
         await env.DB.prepare("INSERT INTO messenger_preferences (sender_id, language, updated_at) VALUES (?, 'english', CURRENT_TIMESTAMP) ON CONFLICT(sender_id) DO UPDATE SET language = 'english', updated_at = CURRENT_TIMESTAMP").bind(senderId).run();
       }
       language = "english";
@@ -700,7 +724,6 @@ async function getSelectedStaycationProperty(env, senderId, message) {
   const detected = detectStaycationProperty(message);
   if (!env.DB || !senderId) return detected || "tagaytay";
   try {
-    await env.DB.prepare("CREATE TABLE IF NOT EXISTS messenger_property_preferences (sender_id TEXT PRIMARY KEY, property_key TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
     if (detected) {
       await env.DB.prepare("INSERT INTO messenger_property_preferences (sender_id, property_key, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(sender_id) DO UPDATE SET property_key = excluded.property_key, updated_at = CURRENT_TIMESTAMP").bind(senderId, detected).run();
       return detected;
