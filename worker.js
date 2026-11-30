@@ -224,8 +224,9 @@ async function runMiaProspectSearch(env) {
           const title = String(item.title || "Facebook result").slice(0, 500);
           const snippet = String(item.content || "").slice(0, 1800);
           const path = parsed.pathname.toLowerCase();
-          const combined = (title + " " + snippet + " " + query).toLowerCase();
-          const type = path.includes("/groups/") ? "group" : (/(looking for|lf|need|recommend|suggest|where can i|staycation|transient|accommodation)/i.test(combined) ? "client" : "page");
+          const combined = (title + " " + snippet).toLowerCase();
+          const buyerIntent = /\b(looking for|lf|need|recommend|suggest|where can i|any suggestion|any recommendations|may alam ba|saan may|hanap ko|naghahanap)\b/i.test(combined);
+          const type = path.includes("/groups/") ? "group" : (buyerIntent ? "client" : "page");
           await env.DB.prepare("INSERT INTO marketing_prospects (prospect_type, title, url, snippet, source_query) VALUES (?, ?, ?, ?, ?) ON CONFLICT(url) DO UPDATE SET title = excluded.title, snippet = excluded.snippet, source_query = excluded.source_query, updated_at = CURRENT_TIMESTAMP").bind(type, title, url, snippet, query).run();
         }
       } catch (error) {
