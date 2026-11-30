@@ -497,8 +497,17 @@ function renderMiaProspects(items,usage,limit){
  const usageBox=$("miaSearchUsage"),box=$("miaProspectList");if(!box||!usageBox)return;
  const count=Number(usage&&usage.query_count)||0,credits=Number(usage&&usage.credits_used)||0;
  usageBox.textContent="Today: "+count+"/"+limit+" searches used · "+credits+" Tavily credit(s) recorded · Philippine time. Results are not endorsements or verified client requests.";
- box.innerHTML=items.length?items.map(p=>'<div class="taskRow"><b>'+escapeHtml(String(p.prospect_type||"prospect").toUpperCase())+' · '+escapeHtml(p.title||"Facebook result")+'</b><br><small>'+escapeHtml(p.status||"needs review")+' · '+escapeHtml(p.discovered_at||"")+'</small>'+(p.snippet?'<p>'+escapeHtml(p.snippet)+'</p>':'')+'<div class="huntActions"><a href="'+escapeHtml(p.url)+'" target="_blank" rel="noopener">OPEN PUBLIC RESULT ↗</a></div></div>').join(""):'<p>No public Facebook results saved yet. Mia will check again on the next scheduled run.</p>';
+ box.innerHTML=items.length?items.map(p=>'<div class="taskRow"><b>'+escapeHtml(String(p.prospect_type||"prospect").toUpperCase())+' · '+escapeHtml(p.title||"Facebook result")+'</b><br><small>'+escapeHtml(p.status||"needs review")+' · '+escapeHtml(p.discovered_at||"")+'</small>'+(p.snippet?'<p>'+escapeHtml(p.snippet)+'</p>':'')+'<div class="huntActions"><a href="'+escapeHtml(p.url)+'" target="_blank" rel="noopener">OPEN PUBLIC RESULT ↗</a><button data-prospect-review="'+p.id+'" data-review-status="relevant">RELEVANT</button><button data-prospect-review="'+p.id+'" data-review-status="not_relevant">NOT A FIT</button><button data-prospect-review="'+p.id+'" data-review-status="needs_review">RESET</button></div></div>').join(""):'<p>No public Facebook results saved yet. Mia will check again on the next scheduled run.</p>';
 }
+$("miaProspectList").addEventListener("click",async e=>{
+ const btn=e.target.closest("button[data-prospect-review]");if(!btn)return;
+ const id=Number(btn.dataset.prospectReview),status=btn.dataset.reviewStatus;
+ if(!Number.isInteger(id)||!["needs_review","relevant","not_relevant"].includes(status))return;
+ btn.disabled=true;const oldText=btn.textContent;btn.textContent="SAVING...";
+ try{await api("/api/office/marketing/prospects/"+id,"PATCH",{status});$("miaSearchUsage").textContent="Prospect #"+id+" review status saved: "+status.replace(/_/g," ")+".";
+  const data=await api("/api/office/marketing/prospects");renderMiaProspects(data.prospects||[],data.daily_usage,data.daily_limit||2);
+ }catch(err){$("miaSearchUsage").textContent="Could not save review: "+err.message;btn.disabled=false;btn.textContent=oldText}
+});
 function renderMiaPosts(posts){
  const box=$("miaPostList");if(!box)return;
  box.innerHTML=posts.length?posts.map(p=>'<div class="taskRow"><b>POST #'+p.id+' · '+escapeHtml(p.status.replace(/_/g," ").toUpperCase())+'</b><p style="white-space:pre-wrap">'+escapeHtml(p.caption)+'</p>'+(p.image_url?'<p><a href="'+escapeHtml(p.image_url)+'" target="_blank" rel="noopener">VIEW IMAGE ↗</a></p>':'')+(p.status==="pending_approval"?'<div class="huntActions"><button class="gold" data-publish-mia="'+p.id+'">APPROVE & PUBLISH</button><button data-reject-mia="'+p.id+'">NOT APPROVED</button></div>':'')+(p.facebook_post_id?'<small>Facebook ID: '+escapeHtml(p.facebook_post_id)+'</small>':'')+'</div>').join(""):'<p>No post drafts yet.</p>';
