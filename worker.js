@@ -607,6 +607,10 @@ async function callGoogleCalendar(env, payload) {
   return result;
 }
 
+async function ensureMarketingPostsTable(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS marketing_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, brief TEXT NOT NULL, caption TEXT NOT NULL, image_url TEXT, status TEXT NOT NULL DEFAULT 'pending_approval', facebook_post_id TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, published_at TEXT)").run();
+}
+
 async function handleOfficeApi(request, env) {
   const cors = {
     "Access-Control-Allow-Origin": "*",
@@ -695,8 +699,78 @@ async function handleOfficeApi(request, env) {
       await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Booking & Scheduling", "Owner confirmed payment and booking", "Inquiry #" + inquiryId + " — " + inquiry.client_name + ", " + inquiry.guests + " guest(s), " + inquiry.requested_date).run();
       return json({ ok: true, inquiry_id: inquiryId, status: "booked", calendar: result }, 201);
     }
+    if (request.method === "GET" && path === "/api/office/marketing/posts") {
+      await ensureMarketingPostsTable(env);
+      const posts = await env.DB.prepare("SELECT * FROM marketing_posts ORDER BY id DESC LIMIT 50").all();
+      return json({ ok: true, posts: posts.results || [] });
+    }
+
+    if (request.method === "POST" && path === "/api/office/marketing/posts/generate") {
+      const body = await request.json();
+      const brief = String(body.brief || "").trim().slice(0, 1200);
+      const imageUrl = String(body.image_url || "").trim().slice(0, 1500);
+      if (!brief) return json({ error: "Ilagay muna kung tungkol saan ang post." }, 400);
+      if (imageUrl) {
+        try { const parsed = new URL(imageUrl); if (parsed.protocol !== "https:") throw new Error("HTTPS required"); }
+        catch { return json({ error: "Image link must be a valid public HTTPS URL." }, 400); }
+      }
+      if (!env.AI || typeof env.AI.run !== "function") return json({ error: "Workers AI binding AI is not configured." }, 503);
+      await ensureMarketingPostsTable(env);
+      const aiResult = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
+        messages: [
+          { role: "system", content: "You are Mia, Marketing Manager of Pahingahan. Write one polished, engaging Facebook Page caption in natural Filipino/Taglish for a staycation business. Include a clear but non-pushy call to action and 3-6 relevant hashtags. Do not invent rates, property features, locations, availability, discounts, or booking terms. If facts are missing, use neutral wording. Return only the caption, no commentary." },
+          { role: "user", content: "Create a Facebook post draft from this owner brief: " + brief }
+        ],
+        max_tokens: 450,
+        temperature: 0.55
+      });
+      function readText(value, depth = 0) {
+        if (depth > 6 || value == null) return "";
+        if (typeof value === "string") return value.trim();
+        if (typeof value === "object") {
+          for (const key of ["response", "generated_text", "text", "output", "content", "result"]) {
+            if (value[key] !== undefined) { const found = readText(value[key], depth + 1); if (found) return found; }
+          }
+          for (const nested of Object.values(value)) { const found = readText(nested, depth + 1); if (found) return found; }
+        }
+        return "";
+      }
+      const caption = readText(aiResult);
+      if (!caption) return json({ error: "Mia did not return a readable caption." }, 502);
+      const saved = await env.DB.prepare("INSERT INTO marketing_posts (brief, caption, image_url, status) VALUES (?, ?, ?, 'pending_approval')").bind(brief, caption.slice(0, 5000), imageUrl || null).run();
+      const id = saved.meta && saved.meta.last_row_id;
+      await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Facebook post draft created", "Draft #" + id + " is waiting for owner approval.").run();
+      return json({ ok: true, post: await env.DB.prepare("SELECT * FROM marketing_posts WHERE id = ?").bind(id).first() }, 201);
+    }
+
+    if (request.method === "POST" && /^\/api\/office\/marketing\/posts\/\d+\/publish$/.test(path)) {
+      const postId = Number(path.split("/")[5]);
+      await ensureMarketingPostsTable(env);
+      const post = await env.DB.prepare("SELECT * FROM marketing_posts WHERE id = ?").bind(postId).first();
+      if (!post) return json({ error: "Post draft not found." }, 404);
+      if (post.status !== "pending_approval") return json({ error: "Only pending drafts can be approved and published." }, 409);
+      if (!env.PAGE_ACCESS_TOKEN) return json({ error: "PAGE_ACCESS_TOKEN secret is missing." }, 503);
+      const graphUrl = "https://graph.facebook.com/" + GRAPH_API_VERSION + "/me/" + (post.image_url ? "photos" : "feed");
+      const params = new URLSearchParams();
+      params.set(post.image_url ? "caption" : "message", post.caption);
+      if (post.image_url) params.set("url", post.image_url);
+      params.set("access_token", env.PAGE_ACCESS_TOKEN);
+      const response = await fetch(graphUrl, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: params.toString() });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.error) {
+        const detail = result.error && result.error.message ? result.error.message : "Meta Graph API publishing failed. Check Page publishing permissions and token.";
+        await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Facebook publish failed", "Draft #" + postId + ": " + detail.slice(0, 300)).run();
+        return json({ error: detail, meta_error: result.error || null }, 502);
+      }
+      const facebookPostId = String(result.post_id || result.id || "");
+      await env.DB.prepare("UPDATE marketing_posts SET status = 'published', facebook_post_id = ?, published_at = CURRENT_TIMESTAMP WHERE id = ?").bind(facebookPostId, postId).run();
+      await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Facebook post published", "Owner approved draft #" + postId + ". Facebook post ID: " + facebookPostId).run();
+      return json({ ok: true, status: "published", post_id: postId, facebook_post_id: facebookPostId }, 200);
+    }
+
     if (request.method === "GET" && path === "/api/office") {
       await ensureBookingInquiriesTable(env);
+      await ensureMarketingPostsTable(env);
       const results = await Promise.all([
         env.DB.prepare("SELECT * FROM tasks ORDER BY id DESC LIMIT 100").all(),
         env.DB.prepare("SELECT * FROM leads ORDER BY id DESC LIMIT 100").all(),
