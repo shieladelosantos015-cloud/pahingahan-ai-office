@@ -818,6 +818,86 @@ async function handleOfficeApi(request, env) {
       return json({ ok: true, id, assigned_agent: agent, reason, status: "pending", model: "@cf/meta/llama-3.1-8b-instruct-fast" }, 201);
     }
 
+    if (request.method === "POST" && path === "/api/office/agents/marketing/execute") {
+      const body = await request.json();
+      const taskId = Number(body.task_id);
+      if (!Number.isInteger(taskId) || taskId < 1) return json({ error: "A valid task_id is required." }, 400);
+      if (!env.AI || typeof env.AI.run !== "function") return json({ error: "Workers AI binding AI is not configured." }, 503);
+
+      const taskResult = await env.DB.prepare("SELECT * FROM tasks WHERE id = ?").bind(taskId).first();
+      if (!taskResult) return json({ error: "Task not found." }, 404);
+      if (taskResult.assigned_agent !== "Marketing Department") return json({ error: "This task is not assigned to Marketing Department." }, 409);
+      if (taskResult.status === "completed") return json({ error: "This task is already completed. Check Agent Work Output below." }, 409);
+
+      await env.DB.prepare("UPDATE tasks SET status = 'in_progress', updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(taskId).run();
+
+      try {
+        const aiResult = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
+          messages: [
+            {
+              role: "system",
+              content: [
+                "You are Mia, Marketing Manager of Pahingahan AI Office in the Philippines.",
+                "Create practical, ethical organic social-media marketing work for a staycation business. Write clear, actionable Filipino/Taglish unless the task asks for English.",
+                "The business has five different staycation properties. Treat every property as separate; do not invent property names, locations, rates, amenities, photos, availability, or booking terms. If property-specific facts are not supplied in the task, use neutral wording and mark what the owner must provide.",
+                "For growth plans, include daily actions, suggested content, engagement steps, measurable KPIs, and a simple tracking method. Make captions ready to review and edit.",
+                "For follow-to-follow research, provide search phrases, criteria for relevant public Pages, and a manual review checklist. Do not claim that you searched Facebook live, found specific pages, verified page owners, or checked current follower counts. No scraping, fake followers, bots, automated follows, unsolicited mass messages, or engagement manipulation.",
+                "Do not publish, follow, message, or contact anyone. All public-page discovery and outreach must be reviewed and performed manually by the owner.",
+                "Prioritize genuine audience fit: travel, staycation, local tourism, nearby businesses, and communities that explicitly welcome mutual page support. Explain that meaningful engagement and inquiries matter more than follower count alone.",
+                "Return a useful finished deliverable, not a promise to do work later. Use headings and concise bullet points. Plain text only."
+              ].join(" ")
+            },
+            {
+              role: "user",
+              content: "Complete this assigned marketing task. Task title: " + taskResult.title + "\nTask instructions: " + String(taskResult.description || "Create a practical organic growth plan.").slice(0, 3000)
+            }
+          ],
+          max_tokens: 1600,
+          temperature: 0.35
+        });
+
+        function extractMarketingText(value, depth = 0) {
+          if (depth > 6 || value == null) return "";
+          if (typeof value === "string") return value.trim();
+          if (typeof value === "object") {
+            for (const key of ["response", "generated_text", "text", "output", "content", "result"]) {
+              if (value[key] !== undefined) {
+                const found = extractMarketingText(value[key], depth + 1);
+                if (found) return found;
+              }
+            }
+            for (const nested of Object.values(value)) {
+              const found = extractMarketingText(nested, depth + 1);
+              if (found) return found;
+            }
+          }
+          return "";
+        }
+
+        const output = extractMarketingText(aiResult);
+        if (!output) throw new Error("Workers AI returned no readable marketing output. Response shape: " + JSON.stringify(aiResult).slice(0, 300));
+
+        await env.DB.prepare("INSERT INTO agent_memory (agent_name, memory) VALUES (?, ?)").bind(
+          "Marketing Department",
+          "Output for task #" + taskId + " — " + taskResult.title + "\n" + output.slice(0, 3900)
+        ).run();
+        await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind(
+          "Marketing Department",
+          "Task executed",
+          "Mia completed task #" + taskId + " and saved the marketing deliverable to Agent Work Output."
+        ).run();
+        await env.DB.prepare("UPDATE tasks SET status = 'completed', updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(taskId).run();
+
+        return json({ ok: true, task_id: taskId, status: "completed", output }, 200);
+      } catch (error) {
+        await env.DB.prepare("UPDATE tasks SET status = 'blocked', updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(taskId).run();
+        await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind(
+          "Marketing Department", "Task execution failed", "Task #" + taskId + ": " + String(error && error.message || error).slice(0, 300)
+        ).run();
+        return json({ error: "Marketing Department could not complete the task: " + String(error && error.message || error).slice(0, 400) }, 502);
+      }
+    }
+
     if (request.method === "POST" && path === "/api/office/agents/customer-relations/execute") {
       const body = await request.json();
       const taskId = Number(body.task_id);
