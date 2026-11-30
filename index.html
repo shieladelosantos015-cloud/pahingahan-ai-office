@@ -465,7 +465,8 @@ $("saveFollowPage").onclick=()=>{
 function open(){ $("huntModal").style.display="block";renderGroups();renderLeads();renderTrackedGroups();renderFollowPages()}
 function close(){ $("huntModal").style.display="none"}
 $("huntClose").onclick=close;$("huntCloseBottom").onclick=close;
-$("clientHunt").addEventListener("click",open);\n$("followFinder").onclick=()=>{open();setTimeout(()=>$("followExchange").scrollIntoView({behavior:"smooth",block:"start"}),80)};
+$("clientHunt").addEventListener("click",open);
+$("followFinder").onclick=()=>{open();setTimeout(()=>$("followExchange").scrollIntoView({behavior:"smooth",block:"start"}),80)};
 renderGroups();renderLeads();renderTrackedGroups();
 })();
 </script><script>
