@@ -730,13 +730,13 @@ async function buildMessengerReplyCore(message, env, senderId) {
   const activeInquiry = await getActiveBookingInquiry(env, senderId);
   if (activeInquiry && activeInquiry.status === 'awaiting_details') {
     const saved = await saveBookingInquiryDetails(env, activeInquiry, parseBookingDetails(message));
-    if (saved.status === 'awaiting_owner_payment') return 'Salamat po, ' + saved.name + '! 😊 Na-note ko na ang request ninyo para sa ' + activeInquiry.requested_date + ' para sa ' + saved.guests + ' guest(s). Ang rate po ay ₱1,500 per night for 2 guests. Required po ang ₱700 reservation downpayment para ma-secure ang slot; ang remaining balance ay ₱800. May additional charge po na ₱150 bawat extra person beyond 2 guests. Alin po ang preferred ninyo? Kapag ready na po kayo, owner mismo ang magbibigay ng payment details. Hindi pa reserved ang slot hangga\'t hindi verified ang payment.';
+    if (saved.status === 'awaiting_owner_payment') return 'Salamat po, ' + saved.name + '! 😊 Na-note ko na ang request ninyo para sa ' + activeInquiry.requested_date + ' para sa ' + saved.guests + ' guest(s). Ang rate po ay ₱1,500 per night for 2 guests. Required po ang 50% downpayment na ₱750 para ma-secure ang slot; ang remaining 50% balance ay ₱750. May additional charge po na ₱150 bawat extra person beyond 2 guests. Alin po ang preferred ninyo? Kapag ready na po kayo, owner mismo ang magbibigay ng payment details. Hindi pa reserved ang slot hangga\'t hindi verified ang payment.';
     const missing = []; if (!saved.name) missing.push('pangalan'); if (!saved.guests) missing.push('bilang ng guests');
     return 'Salamat po! Pakibigay na lang po ang ' + missing.join(' at ') + ' para maipasa ko ang booking request ninyo. 😊';
   }
   if (activeInquiry && activeInquiry.status === 'awaiting_owner_payment') {
-    if (hasAny(message.toLowerCase(), ['payment', 'downpayment', 'down payment', 'bayad', 'gcash', 'bank', 'deposit', 'full', '700', '1400', 'ready', 'sige', 'go'])) return HANDOFF;
-    return 'Naka-note na po ang booking request ninyo para sa ' + activeInquiry.requested_date + '. Required po ang ₱700 reservation downpayment para ma-secure ang slot; ang remaining balance ay ₱800. Kapag ready na po kayo, owner mismo ang magbibigay ng payment details. 😊';
+    if (hasAny(message.toLowerCase(), ['payment', 'downpayment', 'down payment', 'bayad', 'gcash', 'bank', 'deposit', 'full', '750', '1500', 'ready', 'sige', 'go'])) return HANDOFF;
+    return 'Naka-note na po ang booking request ninyo para sa ' + activeInquiry.requested_date + '. Required po ang 50% downpayment na ₱750 para ma-secure ang slot; ang remaining 50% balance ay ₱750. Kapag ready na po kayo, owner mismo ang magbibigay ng payment details. 😊';
   }
   const s = message.toLowerCase();
   const asksAvailability = hasAny(s, ["available", "availability", "bakante", "may slot", "open pa", "vacant", "free pa", "gusto mag book", "want to book", "mag book", "mag-book", "pa-book", "pabook", "booking"]);
@@ -755,7 +755,7 @@ async function buildMessengerReplyCore(message, env, senderId) {
     }
     if (result.available === true) {
       await env.DB.prepare("INSERT INTO booking_inquiries (sender_id, requested_date, status) VALUES (?, ?, 'awaiting_details')").bind(senderId, date).run();
-      return "Upon checking our calendar, available po ang " + date + "! 😊 Para maipasa ko ang booking request, pakibigay po ang inyong pangalan at bilang ng guests. Ang rate po ay ₱1,500 per night for 2 guests, plus ₱150 bawat extra person beyond 2 guests. Required po ang ₱700 reservation downpayment para ma-secure ang slot; ang remaining balance ay ₱800. Hindi pa po reserved ang slot hangga't hindi verified ang payment.";
+      return "Upon checking our calendar, available po ang " + date + "! 😊 Para maipasa ko ang booking request, pakibigay po ang inyong pangalan at bilang ng guests. Ang rate po ay ₱1,500 per night for 2 guests, plus ₱150 bawat extra person beyond 2 guests. Required po ang 50% downpayment na ₱750 para ma-secure ang slot; ang remaining 50% balance ay ₱750. Hindi pa po reserved ang slot hangga't hindi verified ang payment.";
     }
     return "Thank you po sa inyong inquiry. Upon checking our calendar, hindi na available ang " + date + ". Maaari po kayong magbigay ng ibang preferred date upang ma-check ko ang availability nito.";
   } catch (error) {
