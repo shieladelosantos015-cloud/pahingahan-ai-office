@@ -230,9 +230,16 @@ async function runMiaProspectSearch(env) {
           const snippet = String(item.content || "").slice(0, 1800);
           const path = parsed.pathname.toLowerCase();
           const combined = (title + " " + snippet).toLowerCase();
-          const buyerIntent = /\b(looking for|lf|need|recommend|suggest|where can i|any suggestion|any recommendations|may alam ba|saan may|hanap ko|naghahanap)\b/i.test(combined);
-          const type = path.includes("/groups/") ? "group" : (buyerIntent ? "client" : "page");
+          const buyerIntent = /\\b(looking for|lf|need|recommend|suggest|where can i|any suggestion|any recommendations|may alam ba|saan may|hanap ko|naghahanap)\\b/i.test(combined);
+          // Only specific public posts with buyer-intent wording qualify as client prospects.
+          // Generic group landing pages and Pages remain research results, not message targets.
+          const isSpecificPost = /\\/groups\\/[^/]+\\/(posts|permalink)\\/[^/]+|\\/posts\\/[^/]+/i.test(parsed.pathname);
+          const type = buyerIntent && isSpecificPost ? "client" : (path.includes("/groups/") ? "group" : "page");
           await env.DB.prepare("INSERT INTO marketing_prospects (prospect_type, title, url, snippet, source_query) VALUES (?, ?, ?, ?, ?) ON CONFLICT(url) DO UPDATE SET title = excluded.title, snippet = excluded.snippet, source_query = excluded.source_query, updated_at = CURRENT_TIMESTAMP").bind(type, title, url, snippet, query).run();
+          if (type === "client") {
+            const saved = await env.DB.prepare("SELECT id FROM marketing_prospects WHERE url = ?").bind(url).first();
+            if (saved && saved.id) await createMessagingProspectTask(env, Number(saved.id), true);
+          }
         }
       } catch (error) {
         await env.DB.prepare("UPDATE marketing_search_runs SET status = 'partial_or_error', updated_at = CURRENT_TIMESTAMP WHERE search_date = ?").bind(day).run();
@@ -243,6 +250,42 @@ async function runMiaProspectSearch(env) {
   } catch (error) {
     console.error("Mia prospect search routine failed:", error && error.message);
   }
+}
+
+async function createMessagingProspectTask(env, prospectId, discoveredAutomatically = false) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS prospect_handoffs (prospect_id INTEGER PRIMARY KEY, task_id INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+  const existing = await env.DB.prepare("SELECT task_id FROM prospect_handoffs WHERE prospect_id = ?").bind(prospectId).first();
+  if (existing) return { created: false, task_id: existing.task_id || null, assigned_agent: "Messaging Team" };
+
+  const details = await env.DB.prepare("SELECT prospect_type, title, url, snippet FROM marketing_prospects WHERE id = ?").bind(prospectId).first();
+  if (!details || details.prospect_type !== "client") return null;
+
+  const taskTitle = "Prepare budget-friendly staycation opening message: " + String(details.title || ("Prospect #" + prospectId)).slice(0, 110);
+  const openingSpiel = "Hello po! 😊 Naghahanap pa po ba kayo ng staycation? Baka po may ma-offer kaming budget-friendly staycation option na bagay sa inyong date at budget. May iba't ibang property options po kami. If interested po kayo, ano pong preferred date ninyo at ilang guests po kayo? Iche-check po namin kung anong option ang available. No pressure po—happy to help!";
+  const taskDescription = [
+    discoveredAutomatically
+      ? "Mia automatically found a specific public post with buyer-intent wording. Treat this as an unverified lead; first check the public post and group rules."
+      : "Owner-reviewed public prospect marked relevant by the owner.",
+    "Prepare a personalized, respectful opening message draft for owner review.",
+    "Do not send a Messenger DM, contact the person, join a group, comment, or follow a page automatically. Only contact through a method permitted by the platform and the group's rules, after owner approval.",
+    "Do not assume the post author is the account owner or that the post is still current. Verify context manually.",
+    "Suggested opening spiel (personalize only with verified details): " + openingSpiel,
+    "Ask for preferred date and number of guests; do not promise rates, availability, amenities, or a specific property until verified.",
+    "Prospect type: " + String(details.prospect_type || "unknown"),
+    "Title: " + String(details.title || ""),
+    "Public URL: " + String(details.url || ""),
+    "Search snippet: " + String(details.snippet || "").slice(0, 1200)
+  ].join("\\n");
+
+  const task = await env.DB.prepare("INSERT INTO tasks (title, description, assigned_agent, status, priority) VALUES (?, ?, 'Messaging Team', 'pending', 'normal')").bind(taskTitle, taskDescription).run();
+  const taskId = task.meta && task.meta.last_row_id;
+  await env.DB.prepare("INSERT INTO prospect_handoffs (prospect_id, task_id) VALUES (?, ?)").bind(prospectId, taskId || null).run();
+  await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind(
+    "Marketing Department",
+    "Prospect handed to Messaging Team",
+    "Mia found prospect #" + prospectId + " -> Messaging Team task #" + (taskId || "pending") + ". Opening spiel prepared; owner approval required before outreach."
+  ).run();
+  return { created: true, task_id: taskId || null, assigned_agent: "Messaging Team" };
 }
 
 async function verifySignature(rawBody, signatureHeader, appSecret) {
@@ -882,32 +925,10 @@ async function handleOfficeApi(request, env) {
       if (!prospect) return json({ error: "Prospect not found." }, 404);
       await env.DB.prepare("UPDATE marketing_prospects SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(status, prospectId).run();
 
-      // Owner-approved relevant prospects are handed to Messaging Team as a draft task.
-      // This does not send an unsolicited message; the team prepares a draft for owner review.
+      // Owner-approved relevant prospects use the same deduplicated Messaging Team handoff.
       let handoff = null;
       if (status === "relevant") {
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS prospect_handoffs (prospect_id INTEGER PRIMARY KEY, task_id INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
-        const existingHandoff = await env.DB.prepare("SELECT task_id FROM prospect_handoffs WHERE prospect_id = ?").bind(prospectId).first();
-        if (!existingHandoff) {
-          const details = await env.DB.prepare("SELECT prospect_type, title, url, snippet FROM marketing_prospects WHERE id = ?").bind(prospectId).first();
-          const taskTitle = "Review approved prospect and prepare outreach draft: " + String(details && details.title || ("Prospect #" + prospectId)).slice(0, 120);
-          const taskDescription = [
-            "Owner-reviewed public prospect marked relevant by the owner.",
-            "Prepare a personalized, respectful message draft for owner review only.",
-            "Do not send a message, contact the person, join a group, or follow a page automatically.",
-            "Prospect type: " + String(details && details.prospect_type || "unknown"),
-            "Title: " + String(details && details.title || ""),
-            "Public URL: " + String(details && details.url || ""),
-            "Search snippet: " + String(details && details.snippet || "").slice(0, 1200)
-          ].join("\\n");
-          const task = await env.DB.prepare("INSERT INTO tasks (title, description, assigned_agent, status, priority) VALUES (?, ?, 'Messaging Team', 'pending', 'normal')").bind(taskTitle, taskDescription).run();
-          const taskId = task.meta && task.meta.last_row_id;
-          await env.DB.prepare("INSERT INTO prospect_handoffs (prospect_id, task_id) VALUES (?, ?)").bind(prospectId, taskId || null).run();
-          handoff = { created: true, task_id: taskId || null, assigned_agent: "Messaging Team" };
-          await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Prospect handed to Messaging Team", "Prospect #" + prospectId + " -> Messaging Team task #" + (taskId || "pending") + ". Draft only; owner review required before any outreach.").run();
-        } else {
-          handoff = { created: false, task_id: existingHandoff.task_id, assigned_agent: "Messaging Team" };
-        }
+        handoff = await createMessagingProspectTask(env, prospectId, false);
       }
 
       await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Prospect reviewed", "Public prospect #" + prospectId + " marked " + status + ".").run();
