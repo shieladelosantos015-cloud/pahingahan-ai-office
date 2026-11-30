@@ -96,6 +96,18 @@ button:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px
 #chatDisclaimer{padding:10px 14px;border-top:1px solid #42563e;background:#0b170f;color:#b9c9b0;font-size:9px;line-height:1.5}
 @media(max-width:600px){#teamChatModal{padding:6px}#teamChatPanel{margin:2px auto}#chatMessages{height:55vh;padding:10px}.chatMsg{max-width:98%}.chatBubble{font-size:11px}}
 
+
+/* Reliable mobile controls and ambient office motion */
+#topbar{pointer-events:auto;isolation:isolate}
+#topbar button{position:relative;z-index:4;min-height:38px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#topbar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.liveDot{animation:livePulse 1.8s ease-in-out infinite}
+#brandCard{animation:cardFloat 7s ease-in-out infinite}
+.agent{touch-action:manipulation}
+@keyframes livePulse{0%,100%{box-shadow:0 0 5px #7fe0a0;opacity:.8}50%{box-shadow:0 0 17px #7fe0a0;opacity:1}}
+@keyframes cardFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@media(max-width:700px){#topbar{justify-content:flex-start;flex-wrap:wrap;max-width:100%;right:8px}#topbar button{font-size:9px;padding:8px 9px;min-height:36px}#brandCard{top:105px}}
+@media(prefers-reduced-motion:reduce){.liveDot,#brandCard,.chatMsg,.typingDots span{animation:none!important}button{transition:none!important}}
 </style>
 </head>
 <body><div id="app">
@@ -108,7 +120,8 @@ button:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px
  <div class="agent" data-agent="0"><span class="avatar" style="background:#80a7d7">M</span><span class="agentText"><b>Michael · General Manager</b><small id="task0">Supervising operations</small></span><span class="state" id="state0">ACTIVE</span></div>
  <div class="agent" data-agent="1"><span class="avatar" style="background:#d99abb">E</span><span class="agentText"><b>Emma · Guest Relations</b><small id="task1">Reviewing inquiries</small></span><span class="state" id="state1">ACTIVE</span></div>
  <div class="agent" data-agent="2"><span class="avatar" style="background:#79c5d2">J</span><span class="agentText"><b>Jake · Booking Coordinator</b><small id="task2">Checking availability</small></span><span class="state" id="state2">ACTIVE</span></div>
- <div class="agent" data-agent="3"><span class="avatar" style="background:#d6ad68">R</span><span class="agentText"><b>Ryan · Payment Monitor</b><small id="task3">Waiting for owner handoff</small></span><span class="state" id="state3">STANDBY</span></div>\n <div class="agent" data-agent="4"><span class="avatar" style="background:#79a86f">M</span><span class="agentText"><b>Mia · Marketing Manager</b><small id="task4">Planning page growth</small></span><span class="state" id="state4">ACTIVE</span></div>
+ <div class="agent" data-agent="3"><span class="avatar" style="background:#d6ad68">R</span><span class="agentText"><b>Ryan · Payment Monitor</b><small id="task3">Waiting for owner handoff</small></span><span class="state" id="state3">STANDBY</span></div>
+ <div class="agent" data-agent="4"><span class="avatar" style="background:#79a86f">M</span><span class="agentText"><b>Mia · Marketing Manager</b><small id="task4">Planning page growth</small></span><span class="state" id="state4">ACTIVE</span></div>
  </section>
  <section class="card"><h3>◷ OFFICE ACTIVITY</h3><div id="activity"><div><b>System:</b> Virtual office initialized.</div><div><b>Owner:</b> Payment and final confirmation stay under your control.</div></div></section>
 </aside>
@@ -297,7 +310,8 @@ const agents=[
  makeAgent('Michael','General Manager',0x3f6791,-7,-5.1,'Supervising operations',[[-7,-5.1],[-5.4,-4.8],[-7,-5.1]]),
  makeAgent('Emma','Guest Relations',0x9a5d82,-.1,-5.1,'Handling guest inquiries',[[-.1,-5.1],[-7,1.1],[-.1,-5.1]]),
  makeAgent('Jake','Booking Coordinator',0x397d91,6.7,-5.1,'Checking booking availability',[[6.7,-5.1],[5.4,-3.2],[6.7,-5.1]]),
- makeAgent('Ryan','Payment Monitor',0xa27b43,6.7,5.3,'Waiting for owner payment handoff',[[6.7,5.3],[7.7,4.3],[6.7,5.3]]),\n makeAgent('Mia','Marketing Manager',0x6d9b62,-.1,5.3,'Planning content, page growth and ethical follow-to-follow research',[[-.1,5.3],[-2.2,4.5],[-.1,5.3]])
+ makeAgent('Ryan','Payment Monitor',0xa27b43,6.7,5.3,'Waiting for owner payment handoff',[[6.7,5.3],[7.7,4.3],[6.7,5.3 ]]),
+ makeAgent('Mia','Marketing Manager',0x6d9b62,-.1,5.3,'Planning content, page growth and ethical follow-to-follow research',[[-.1,5.3],[-2.2,4.5],[-.1,5.3]])
 ];
 const owner=makeAgent('YOU · OWNER','Owner',0xc49b4d,-7,3.5,'You approve payments and final bookings',[[-7,3.5],[-7,3.5]]);
 owner.userData.walk=false;
@@ -326,7 +340,7 @@ function joyMove(e){const r=joystick.getBoundingClientRect(),dx=e.clientX-r.left
 joystick.addEventListener('pointerdown',e=>{joyDown=true;joystick.setPointerCapture(e.pointerId);joyMove(e)});joystick.addEventListener('pointermove',e=>{if(joyDown)joyMove(e)});function joyEnd(){joyDown=false;joy={x:0,y:0};stick.style.transform=''}joystick.addEventListener('pointerup',joyEnd);joystick.addEventListener('pointercancel',joyEnd);
 function resize(){const w=main.clientWidth,h=main.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}window.addEventListener('resize',resize);resize();
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;
- agents.forEach((a,i)=>{const u=a.userData;if(u.walk){const target=u.route[u.target];const dx=target.x-a.position.x,dz=target.z-a.position.z,dist=Math.hypot(dx,dz);if(dist<.12){u.target=(u.target+1)%u.route.length}else{const step=Math.min(dist,dt*(i===1?1.0:.7));a.position.x+=dx/dist*step;a.position.z+=dz/dist*step;a.rotation.y=Math.atan2(dx,dz);u.legs[0].rotation.x=Math.sin(t*8+u.phase)*.55;u.legs[1].rotation.x=-Math.sin(t*8+u.phase)*.55;u.arms[0].rotation.x=-u.legs[0].rotation.x*.55;u.arms[1].rotation.x=-u.legs[1].rotation.x*.55}}else{u.arms[0].rotation.x=Math.sin(t*1.6+u.phase)*.08;u.arms[1].rotation.x=Math.cos(t*1.6+u.phase)*.08}});
+ agents.forEach((a,i)=>{const u=a.userData;if(u.walk){const target=u.route[u.target];const dx=target.x-a.position.x,dz=target.z-a.position.z,dist=Math.hypot(dx,dz);if(dist<.12){u.target=(u.target+1)%u.route.length}else{const step=Math.min(dist,dt*(i===1?1.0:.7));a.position.x+=dx/dist*step;a.position.z+=dz/dist*step;a.position.y=Math.abs(Math.sin(t*8+u.phase))*.035;a.rotation.y=Math.atan2(dx,dz);u.legs[0].rotation.x=Math.sin(t*8+u.phase)*.55;u.legs[1].rotation.x=-Math.sin(t*8+u.phase)*.55;u.arms[0].rotation.x=-u.legs[0].rotation.x*.55;u.arms[1].rotation.x=-u.legs[1].rotation.x*.55}}else{a.position.y=Math.sin(t*1.7+u.phase)*.018;u.legs[0].rotation.x=THREE.MathUtils.damp(u.legs[0].rotation.x,0,8,dt);u.legs[1].rotation.x=THREE.MathUtils.damp(u.legs[1].rotation.x,0,8,dt);u.arms[0].rotation.x=Math.sin(t*1.6+u.phase)*.08;u.arms[1].rotation.x=Math.cos(t*1.6+u.phase)*.08}});
  if(isFP){let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y,side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,l=Math.hypot(f,side);if(l>1){f/=l;side/=l}ownerPos.x+=(Math.cos(yaw)*side+Math.sin(yaw)*f)*dt*3.5;ownerPos.z+=(Math.sin(yaw)*side-Math.cos(yaw)*f)*dt*3.5;ownerPos.x=THREE.MathUtils.clamp(ownerPos.x,-10.3,10.3);ownerPos.z=THREE.MathUtils.clamp(ownerPos.z,-7.2,7.2);camera.position.set(ownerPos.x,1.7,ownerPos.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0)}
  else{camera.position.lerp(topTarget,.06);camera.lookAt(0,0,0)}
  updateTasks();renderer.render(scene,camera)}
@@ -451,7 +465,7 @@ $("saveFollowPage").onclick=()=>{
 function open(){ $("huntModal").style.display="block";renderGroups();renderLeads();renderTrackedGroups();renderFollowPages()}
 function close(){ $("huntModal").style.display="none"}
 $("huntClose").onclick=close;$("huntCloseBottom").onclick=close;
-$("clientHunt").onclick=open;\n$("followFinder").onclick=()=>{open();setTimeout(()=>$("followExchange").scrollIntoView({behavior:"smooth",block:"start"}),80)};
+$("clientHunt").addEventListener("click",open);\n$("followFinder").onclick=()=>{open();setTimeout(()=>$("followExchange").scrollIntoView({behavior:"smooth",block:"start"}),80)};
 renderGroups();renderLeads();renderTrackedGroups();
 })();
 </script><script>
