@@ -390,9 +390,12 @@ async function processWebhookEvents(body, env) {
         hasAttachments: Boolean(event.message && event.message.attachments && event.message.attachments.length)
       }));
       const messageText = incoming && incoming.trim() ? incoming.trim() : (postbackText || "");
+      console.log("Messenger reply generation started:", JSON.stringify({ messageLength: messageText.length }));
       const reply = messageText
         ? await buildMessengerReply(messageText, env, senderId)
         : "Salamat po sa pag-message! Maaari po bang i-type ang inyong tanong para matulungan namin kayo?";
+      console.log("Messenger reply generated:", JSON.stringify({ replyLength: String(reply || "").length }));
+      console.log("Messenger Graph API request started.");
       await sendMessengerReply(senderId, reply, env);
       processedCount++;
       console.log("Messenger reply sent successfully.");
@@ -722,18 +725,38 @@ function detectStaycationProperty(message) {
 
 async function getSelectedStaycationProperty(env, senderId, message) {
   const detected = detectStaycationProperty(message);
-  if (!env.DB || !senderId) return detected || "tagaytay";
+  if (!env.DB || !senderId) return detected;
   try {
     if (detected) {
       await env.DB.prepare("INSERT INTO messenger_property_preferences (sender_id, property_key, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(sender_id) DO UPDATE SET property_key = excluded.property_key, updated_at = CURRENT_TIMESTAMP").bind(senderId, detected).run();
       return detected;
     }
     const saved = await env.DB.prepare("SELECT property_key FROM messenger_property_preferences WHERE sender_id = ?").bind(senderId).first();
-    return saved && saved.property_key === "fairview" ? "fairview" : "tagaytay";
+    return saved && ["fairview", "tagaytay"].includes(saved.property_key) ? saved.property_key : null;
   } catch (error) {
     console.error("Messenger property preference error:", error && error.message);
-    return detected || "tagaytay";
+    return detected || null;
   }
+}
+
+function buildPropertySelectionReply(message) {
+  const s = String(message || "").toLowerCase().trim();
+  if (isLegitimacyConcern(message)) {
+    return "Naiintindihan po namin ang concern ninyo. Tama lang po na mag-verify muna bago mag-book o magbayad. Maaari po kayong humingi ng actual photos/videos, complete property details, at official payment instructions directly from our page admin. Huwag po munang magpadala ng bayad hangga't hindi kinukumpirma ng owner/admin ang payment details at availability. Aling property po ang gusto ninyong i-inquire—Pahingahan Tagaytay o The Trees Fairview? 😊";
+  }
+  if (hasAny(s, ["hello", "hi", "good morning", "good afternoon", "good evening", "magandang araw", "magandang umaga", "magandang hapon", "magandang gabi"]) && !hasAny(s, ["available", "availability", "book", "booking", "rate", "price", "magkano", "presyo"])) {
+    return "Hello po! Welcome to Pahingahan Staycation. 😊 Salamat sa pag-message. We’ll be happy to assist you. May I know which property you’re interested in: Pahingahan Tagaytay or The Trees Fairview?";
+  }
+  if (hasAny(s, ["available", "availability", "bakante", "may slot", "open pa", "vacant", "free pa", "book", "booking", "reservation", "mag-reserve", "mag reserve", "pa-book", "pabook"])) {
+    return "Certainly po! 😊 May I know which property you prefer—Pahingahan Tagaytay or The Trees Fairview? Pakibigay rin po ang target check-in date at bilang ng guests. Iva-validate muna namin ang availability with the appropriate calendar or owner/admin bago magbigay ng confirmation.";
+  }
+  if (hasAny(s, ["magkano", "presyo", "price", "rate", "rates", "hm", "how much", "cost", "budget"])) {
+    return "I can provide the exact rate and inclusions po. Which property would you like to know about—Pahingahan Tagaytay or The Trees Fairview? Magkaiba po ang rates at amenities ng bawat property. 😊";
+  }
+  if (hasAny(s, ["amenities", "facilities", "included", "inclusions", "wifi", "wi-fi", "pool", "swimming", "bedroom", "room", "location", "address", "saan", "where"])) {
+    return "I’d be happy to share the verified details po. Which property are you asking about—Pahingahan Tagaytay or The Trees Fairview? Magkakaiba po ang amenities, location, at facilities ng bawat unit. 😊";
+  }
+  return "Thank you po for contacting Pahingahan Staycation! 😊 We currently have different property options, including Pahingahan Tagaytay and The Trees Fairview. Alin po ang gusto ninyong i-inquire para maibigay ko ang tamang rate, amenities, at booking information?";
 }
 
 function buildFairviewFaqReply(message) {
@@ -788,6 +811,7 @@ function buildLegitimacyReply(selectedProperty) {
 async function buildMessengerReplyCore(message, env, senderId) {
   const lowerMessage = String(message || '').toLowerCase();
   const selectedProperty = await getSelectedStaycationProperty(env, senderId, message);
+  if (!selectedProperty) return buildPropertySelectionReply(message);
   if (isLegitimacyConcern(message)) return buildLegitimacyReply(selectedProperty);
   if (selectedProperty === "fairview") return buildFairviewFaqReply(message);
   if (asksMonthlyAvailability(message)) {
