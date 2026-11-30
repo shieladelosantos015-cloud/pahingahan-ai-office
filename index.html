@@ -434,11 +434,11 @@ function showStatus(msg,good=false){status.textContent=msg;status.style.borderLe
 async function refresh(){
  try{
   const data=await api("/api/office");
-  list.innerHTML=data.tasks.length?data.tasks.map(t=>'<div class="taskRow"><b>#'+t.id+' · '+escapeHtml(t.title)+'</b><br><small>'+escapeHtml(t.assigned_agent||"Unassigned")+' · '+escapeHtml(t.priority)+' · '+escapeHtml(t.status)+'</small>'+(t.description?'<p>'+escapeHtml(t.description)+'</p>':'')+'<div class="huntActions">'+(t.assigned_agent==="Customer Relations"&&t.status!=="completed"?'<button data-run-agent="'+t.id+'" class="gold">RUN CUSTOMER RELATIONS</button>':'')+'<button data-task-status="'+t.id+'" data-status="in_progress">START</button><button data-task-status="'+t.id+'" data-status="completed">COMPLETE</button><button data-task-status="'+t.id+'" data-status="blocked">BLOCK</button></div></div>').join(""):'<p style="color:#b7c4ad">No cloud tasks yet.</p>';
+  list.innerHTML=data.tasks.length?data.tasks.map(t=>'<div class="taskRow"><b>#'+t.id+' · '+escapeHtml(t.title)+'</b><br><small>'+escapeHtml(t.assigned_agent||"Unassigned")+' · '+escapeHtml(t.priority)+' · '+escapeHtml(t.status)+'</small>'+(t.description?'<p>'+escapeHtml(t.description)+'</p>':'')+'<div class="huntActions">'+(t.assigned_agent==="Customer Relations"&&t.status!=="completed"?'<button data-run-agent="'+t.id+'" class="gold">RUN CUSTOMER RELATIONS</button>':'')+(t.assigned_agent==="Marketing Department"&&t.status!=="completed"?'<button data-run-marketing="'+t.id+'" class="gold">RUN MIA · MARKETING</button>':'')+'<button data-task-status="'+t.id+'" data-status="in_progress">START</button><button data-task-status="'+t.id+'" data-status="completed">COMPLETE</button><button data-task-status="'+t.id+'" data-status="blocked">BLOCK</button></div></div>').join(""):'<p style="color:#b7c4ad">No cloud tasks yet.</p>';
   const inquiryList=$("bookingInquiryList");
   const inquiries=data.booking_inquiries||[];
   inquiryList.innerHTML=inquiries.length?inquiries.map(b=>'<div class="taskRow"><b>#'+b.id+' · '+escapeHtml(b.client_name||"Waiting for client details")+'</b><br><small>'+escapeHtml(b.requested_date)+' · '+escapeHtml(b.guests||"—")+' guest(s) · '+escapeHtml(b.status)+'</small>'+(b.status==="awaiting_owner_payment"?'<p>Review payment with the client before confirming.</p><div class="huntActions"><button class="gold" data-confirm-booking="'+b.id+'">CONFIRM PAYMENT & BOOK</button></div>':'')+'</div>').join(""):'<p>No booking inquiries yet.</p>';
-  const latestOutput=(data.memories||[]).find(m=>m.agent_name==="Customer Relations"&&String(m.memory||"").startsWith("Output for task #"));
+  const latestOutput=(data.memories||[]).find(m=>(m.agent_name==="Customer Relations"||m.agent_name==="Marketing Department")&&String(m.memory||"").startsWith("Output for task #"));
   if(latestOutput&&$("agentWorkOutput").textContent==="Completed AI-generated work will appear here.") $("agentWorkOutput").textContent=latestOutput.memory;
   showStatus("Connected to Cloudflare D1 · "+data.tasks.length+" task(s) loaded.",true);
  }catch(e){showStatus("Connection error: "+e.message);list.innerHTML=""}
@@ -489,6 +489,18 @@ list.addEventListener("click",async e=>{
   return;
  }
  
+ const marketingButton=e.target.closest("button[data-run-marketing]");
+ if(marketingButton){
+  const output=$("agentWorkOutput"),taskId=Number(marketingButton.dataset.runMarketing);
+  marketingButton.disabled=true;marketingButton.textContent="MIA WORKING...";
+  output.textContent="Mia · Marketing Department is preparing the marketing deliverable for task #"+taskId+"...";
+  try{
+   const result=await api("/api/office/agents/marketing/execute","POST",{task_id:taskId});
+   output.textContent="MIA · MARKETING · TASK #"+result.task_id+" · "+result.status.toUpperCase()+"\n\n"+result.output;
+   await refresh();
+  }catch(err){output.textContent="Mia could not complete the task: "+err.message;marketingButton.disabled=false;marketingButton.textContent="RETRY MIA · MARKETING"}
+  return;
+ }
  const runButton=e.target.closest("button[data-run-agent]");
  if(runButton){
   const output=$("agentWorkOutput"),taskId=Number(runButton.dataset.runAgent);
