@@ -41,16 +41,39 @@ export default {
 
     const rawBody = await request.text();
     const signature = request.headers.get("x-hub-signature-256");
-    const valid = await verifySignature(rawBody, signature, env.APP_SECRET);
+    console.log("Messenger webhook POST received:", JSON.stringify({
+      bodyBytes: new TextEncoder().encode(rawBody).length,
+      signaturePresent: Boolean(signature),
+      appSecretConfigured: Boolean(env.APP_SECRET)
+    }));
+    let valid = false;
+    try {
+      valid = await verifySignature(rawBody, signature, env.APP_SECRET);
+    } catch (error) {
+      console.error("Messenger signature verification threw an error:", error && error.message);
+      return new Response("Signature verification error", { status: 500 });
+    }
 
+    console.log("Messenger webhook signature result:", valid ? "valid" : "invalid");
     if (!valid) return new Response("Invalid signature", { status: 401 });
 
     let body;
     try {
       body = JSON.parse(rawBody);
     } catch {
+      console.error("Messenger webhook received invalid JSON.");
       return new Response("Invalid JSON", { status: 400 });
     }
+
+    const entryCount = Array.isArray(body.entry) ? body.entry.length : 0;
+    const messagingCount = Array.isArray(body.entry)
+      ? body.entry.reduce((total, entry) => total + (Array.isArray(entry.messaging) ? entry.messaging.length : 0), 0)
+      : 0;
+    console.log("Messenger webhook payload accepted:", JSON.stringify({
+      object: body.object || null,
+      entryCount,
+      messagingEventCount: messagingCount
+    }));
 
     ctx.waitUntil(processWebhookEvents(body, env));
     return new Response("EVENT_RECEIVED", { status: 200 });
@@ -319,30 +342,59 @@ function constantTimeEqual(a, b) {
 }
 
 async function processWebhookEvents(body, env) {
-  if (body.object !== "page" || !Array.isArray(body.entry)) return;
+  if (body.object !== "page" || !Array.isArray(body.entry)) {
+    console.warn("Messenger webhook ignored: unexpected object or missing entries.", JSON.stringify({
+      object: body && body.object || null,
+      hasEntryArray: Boolean(body && Array.isArray(body.entry))
+    }));
+    return;
+  }
+
+  console.log("Messenger event processing started:", JSON.stringify({ entryCount: body.entry.length }));
+  let processedCount = 0;
+  let skippedCount = 0;
 
   for (const entry of body.entry) {
     for (const event of entry.messaging || []) {
+      const senderId = event.sender && event.sender.id;
       try {
-        const senderId = event.sender && event.sender.id;
-        if (!senderId || (event.message && event.message.is_echo)) continue;
+        if (!senderId || (event.message && event.message.is_echo)) {
+          skippedCount++;
+          console.log("Messenger event skipped:", JSON.stringify({
+            hasSender: Boolean(senderId),
+            isEcho: Boolean(event.message && event.message.is_echo)
+          }));
+          continue;
+        }
 
         const incoming = event.message && event.message.text;
+        console.log("Messenger inbound event accepted:", JSON.stringify({
+          hasText: Boolean(incoming && incoming.trim()),
+          hasPostback: Boolean(event.postback),
+          hasAttachments: Boolean(event.message && event.message.attachments && event.message.attachments.length)
+        }));
         const reply = incoming && incoming.trim()
           ? await buildMessengerReply(incoming.trim(), env, senderId)
           : "Salamat po sa pag-message! Maaari po bang i-type ang inyong tanong para matulungan namin kayo?";
 
         await sendMessengerReply(senderId, reply, env);
+        processedCount++;
+        console.log("Messenger reply sent successfully.");
       } catch (error) {
         console.error("Messenger event error:", error && error.message);
         try {
-          if (senderId) await sendMessengerReply(senderId, "Pasensya na po, may temporary issue sa pag-check ng message ninyo. Pakisubukan po ulit mamaya. 😊", env);
+          if (senderId) {
+            await sendMessengerReply(senderId, "Pasensya na po, may temporary issue sa pag-check ng message ninyo. Pakisubukan po ulit mamaya. 😊", env);
+            console.log("Messenger fallback reply sent successfully.");
+          }
         } catch (sendError) {
           console.error("Messenger fallback reply failed:", sendError && sendError.message);
         }
       }
     }
   }
+
+  console.log("Messenger event processing finished:", JSON.stringify({ processedCount, skippedCount }));
 }
 
 function extractRequestedDate(message) {
@@ -861,6 +913,7 @@ async function sendMessengerReply(recipientId, message, env) {
     console.error("Messenger API error:", response.status, JSON.stringify(result));
     throw new Error("Messenger Send API failed: " + response.status);
   }
+  console.log("Messenger Send API accepted reply:", response.status);
 }
 
 async function callGoogleCalendar(env, payload) {
