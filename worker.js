@@ -718,7 +718,7 @@ async function handleOfficeApi(request, env) {
       await ensureMarketingPostsTable(env);
       const aiResult = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
         messages: [
-          { role: "system", content: "You are Mia, Marketing Manager of Pahingahan. Write one polished, engaging Facebook Page caption in natural Filipino/Taglish for a staycation business. Include a clear but non-pushy call to action and 3-6 relevant hashtags. Do not invent rates, property features, locations, availability, discounts, or booking terms. If facts are missing, use neutral wording. Return only the caption, no commentary." },
+          { role: "system", content: "You are Mia, the professional social media copywriter for Pahingahan Staycation. Write polished, warm, natural Filipino-English Taglish Facebook captions that sound like a real Filipino brand, not a literal translation. Use conversational phrasing, short readable sentences, an inviting opening hook, a genuine emotional benefit, a soft call to action, and 3-5 relevant hashtags. Avoid awkward or unnatural phrases, overly poetic wording, repetition, and incorrect Filipino. Match the requested language: use natural Taglish by default, or English if requested. Never invent property features, rates, exact locations, availability, discounts, or booking terms. Do not claim amenities or experiences unless supplied in the brief. Return only the ready-to-post caption." },
           { role: "user", content: "Create a Facebook post draft from this owner brief: " + brief }
         ],
         max_tokens: 450,
@@ -741,6 +741,17 @@ async function handleOfficeApi(request, env) {
       const id = saved.meta && saved.meta.last_row_id;
       await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Facebook post draft created", "Draft #" + id + " is waiting for owner approval.").run();
       return json({ ok: true, post: await env.DB.prepare("SELECT * FROM marketing_posts WHERE id = ?").bind(id).first() }, 201);
+    }
+
+    if (request.method === "POST" && /^\/api\/office\/marketing\/posts\/\d+\/reject$/.test(path)) {
+      const postId = Number(path.split("/")[5]);
+      await ensureMarketingPostsTable(env);
+      const post = await env.DB.prepare("SELECT * FROM marketing_posts WHERE id = ?").bind(postId).first();
+      if (!post) return json({ error: "Post draft not found." }, 404);
+      if (post.status !== "pending_approval") return json({ error: "Only pending drafts can be marked not approved." }, 409);
+      await env.DB.prepare("UPDATE marketing_posts SET status = 'not_approved' WHERE id = ?").bind(postId).run();
+      await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Facebook post not approved", "Owner marked draft #" + postId + " as not approved.").run();
+      return json({ ok: true, status: "not_approved", post_id: postId }, 200);
     }
 
     if (request.method === "POST" && /^\/api\/office\/marketing\/posts\/\d+\/publish$/.test(path)) {
