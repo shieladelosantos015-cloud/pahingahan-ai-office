@@ -7,7 +7,8 @@ export default {
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(Promise.all([
       runManagerRoutine(env),
-      runDailyMarketingRoutine(env)
+      runDailyMarketingRoutine(env),
+      runMiaProspectSearch(env)
     ]));
   },
 
@@ -121,7 +122,7 @@ async function runDailyMarketingRoutine(env) {
       messages: [
         {
           role: "system",
-          content: "You are Mia, Marketing Manager of Pahingahan Staycation. Create a concise daily organic-growth operations report in natural Filipino/Taglish. Prioritize relevant Facebook Groups and ethical follow-to-follow discovery. Use only the database summaries supplied. Do not claim to have searched Facebook, found or verified any current groups/pages, checked follower counts, or contacted anyone. If prospect data is absent, say that live prospects still need to be researched and saved by the owner. Never invent group names, page names, URLs, follower counts, engagement metrics, or campaign results. No scraping, auto-joining, auto-following, mass messaging, fake followers, or spam. Include: (1) what the recorded data says, (2) today's practical group-research actions, (3) today's relevant-page/follow-to-follow actions, (4) one measurable KPI, and (5) a clear note of what requires owner review. Keep it actionable and under 300 words."
+          content: "You are Mia, Marketing Manager of Pahingahan Staycation. Create a concise daily organic-growth operations report in natural Filipino/Taglish. Prioritize relevant Facebook Groups and ethical follow-to-follow discovery. Use only the database summaries supplied. Use the supplied prospect-search summary if present, but clearly say results are public-web discoveries and need owner review. Never claim to have contacted anyone, verified private group content, or checked follower counts. If no prospects are supplied, say no public prospects were saved today. Never invent group names, page names, URLs, follower counts, engagement metrics, or campaign results. No scraping, auto-joining, auto-following, mass messaging, fake followers, or spam. Include: (1) what the recorded data says, (2) today's practical group-research actions, (3) today's relevant-page/follow-to-follow actions, (4) one measurable KPI, and (5) a clear note of what requires owner review. Keep it actionable and under 300 words."
         },
         {
           role: "user",
@@ -168,6 +169,69 @@ async function runDailyMarketingRoutine(env) {
     console.log("Mia daily marketing report generated for " + date + ".");
   } catch (error) {
     console.error("Daily Mia routine failed:", error && error.message);
+  }
+}
+
+
+async function ensureMarketingProspectsTables(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS marketing_prospects (id INTEGER PRIMARY KEY AUTOINCREMENT, prospect_type TEXT NOT NULL, title TEXT, url TEXT NOT NULL UNIQUE, snippet TEXT, source_query TEXT, status TEXT NOT NULL DEFAULT 'needs_review', discovered_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS marketing_search_runs (search_date TEXT PRIMARY KEY, query_count INTEGER NOT NULL DEFAULT 0, credits_used INTEGER NOT NULL DEFAULT 0, status TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+}
+
+async function runMiaProspectSearch(env) {
+  if (!env.DB || !env.TAVILY_API_KEY) {
+    console.log("Mia prospect search skipped: D1 or TAVILY_API_KEY is missing.");
+    return;
+  }
+  try {
+    await ensureMarketingProspectsTables(env);
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const existing = await env.DB.prepare("SELECT query_count FROM marketing_search_runs WHERE search_date = ?").bind(day).first();
+    let used = Number(existing && existing.query_count) || 0;
+    if (used >= 2) return;
+    const querySets = [
+      "site:facebook.com/groups Fairview Quezon City staycation transient condo short stay accommodation",
+      "site:facebook.com Fairview Quezon City looking for staycation transient accommodation short stay",
+      "site:facebook.com/groups Quezon City staycation travel accommodation short stay",
+      "site:facebook.com/groups Tagaytay staycation accommodation travel Philippines",
+      "site:facebook.com Tagaytay looking for staycation accommodation short getaway Philippines"
+    ];
+    const dayNumber = Math.floor(new Date(day + "T00:00:00+08:00").getTime() / 86400000);
+    const selected = [querySets[(dayNumber * 2) % querySets.length], querySets[(dayNumber * 2 + 1) % querySets.length]];
+    await env.DB.prepare("INSERT INTO marketing_search_runs (search_date, query_count, credits_used, status) VALUES (?, 0, 0, 'running') ON CONFLICT(search_date) DO NOTHING").bind(day).run();
+    for (const query of selected) {
+      const reservation = await env.DB.prepare("UPDATE marketing_search_runs SET query_count = query_count + 1, status = 'running', updated_at = CURRENT_TIMESTAMP WHERE search_date = ? AND query_count < 2").bind(day).run();
+      if (!reservation.meta || reservation.meta.changes !== 1) break;
+      try {
+        const response = await fetch("https://api.tavily.com/search", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + env.TAVILY_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ query, search_depth: "basic", topic: "general", max_results: 5, include_answer: false, include_raw_content: false, include_usage: true })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error("Tavily HTTP " + response.status + ": " + String(data.error || data.detail || "search failed").slice(0, 180));
+        const credits = Number(data.usage && data.usage.credits) || 1;
+        await env.DB.prepare("UPDATE marketing_search_runs SET credits_used = credits_used + ?, status = 'completed', updated_at = CURRENT_TIMESTAMP WHERE search_date = ?").bind(credits, day).run();
+        for (const item of (Array.isArray(data.results) ? data.results : [])) {
+          let parsed;
+          try { parsed = new URL(item.url); } catch { continue; }
+          if (!/(^|\\.)facebook\\.com$/i.test(parsed.hostname)) continue;
+          const url = parsed.origin + parsed.pathname + parsed.search;
+          const title = String(item.title || "Facebook result").slice(0, 500);
+          const snippet = String(item.content || "").slice(0, 1800);
+          const path = parsed.pathname.toLowerCase();
+          const combined = (title + " " + snippet + " " + query).toLowerCase();
+          const type = path.includes("/groups/") ? "group" : (/(looking for|lf|need|recommend|suggest|where can i|staycation|transient|accommodation)/i.test(combined) ? "client" : "page");
+          await env.DB.prepare("INSERT INTO marketing_prospects (prospect_type, title, url, snippet, source_query) VALUES (?, ?, ?, ?, ?) ON CONFLICT(url) DO UPDATE SET title = excluded.title, snippet = excluded.snippet, source_query = excluded.source_query, updated_at = CURRENT_TIMESTAMP").bind(type, title, url, snippet, query).run();
+        }
+      } catch (error) {
+        await env.DB.prepare("UPDATE marketing_search_runs SET status = 'partial_or_error', updated_at = CURRENT_TIMESTAMP WHERE search_date = ?").bind(day).run();
+        console.error("Mia Tavily search failed:", error && error.message);
+      }
+    }
+    await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Daily public prospect search", "Mia attempted up to 2 basic public-web searches for Fairview/Quezon City and Tagaytay. Only publicly indexed Facebook URLs are saved; all results require owner review.").run();
+  } catch (error) {
+    console.error("Mia prospect search routine failed:", error && error.message);
   }
 }
 
@@ -787,6 +851,15 @@ async function handleOfficeApi(request, env) {
       await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Booking & Scheduling", "Owner confirmed payment and booking", "Inquiry #" + inquiryId + " — " + inquiry.client_name + ", " + inquiry.guests + " guest(s), " + inquiry.requested_date).run();
       return json({ ok: true, inquiry_id: inquiryId, status: "booked", calendar: result }, 201);
     }
+    if (request.method === "GET" && path === "/api/office/marketing/prospects") {
+      await ensureMarketingProspectsTables(env);
+      const [prospects, usage] = await Promise.all([
+        env.DB.prepare("SELECT * FROM marketing_prospects ORDER BY discovered_at DESC, id DESC LIMIT 100").all(),
+        env.DB.prepare("SELECT search_date, query_count, credits_used, status FROM marketing_search_runs ORDER BY search_date DESC LIMIT 1").first()
+      ]);
+      return json({ ok: true, prospects: prospects.results || [], daily_usage: usage || null, daily_limit: 2 });
+    }
+
     if (request.method === "GET" && path === "/api/office/marketing/posts") {
       await ensureMarketingPostsTable(env);
       const posts = await env.DB.prepare("SELECT * FROM marketing_posts ORDER BY id DESC LIMIT 50").all();
