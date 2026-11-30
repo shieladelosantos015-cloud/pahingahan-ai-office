@@ -95,10 +95,13 @@ async function runDailyMarketingRoutine(env) {
 
   try {
     await ensureMarketingPostsTable(env);
-    const [leadRows, postRows, recentRows] = await Promise.all([
+    await ensureMarketingProspectsTables(env);
+    const [leadRows, postRows, recentRows, prospectRows, searchUsage] = await Promise.all([
       env.DB.prepare("SELECT status, source, COUNT(*) AS total FROM leads GROUP BY status, source").all(),
       env.DB.prepare("SELECT status, COUNT(*) AS total FROM marketing_posts GROUP BY status").all(),
-      env.DB.prepare("SELECT action, COUNT(*) AS total FROM activity_logs WHERE created_at >= datetime('now', '-7 days') GROUP BY action").all()
+      env.DB.prepare("SELECT action, COUNT(*) AS total FROM activity_logs WHERE created_at >= datetime('now', '-7 days') GROUP BY action").all(),
+      env.DB.prepare("SELECT prospect_type, status, title, url, snippet, discovered_at FROM marketing_prospects ORDER BY discovered_at DESC LIMIT 20").all(),
+      env.DB.prepare("SELECT search_date, query_count, credits_used, status FROM marketing_search_runs ORDER BY search_date DESC LIMIT 1").first()
     ]);
 
     const leadSummary = (leadRows.results || []).map(row => ({
@@ -129,6 +132,8 @@ async function runDailyMarketingRoutine(env) {
           content: "Daily report date (Philippine time): " + date +
             "\nRecorded lead summary: " + JSON.stringify(leadSummary) +
             "\nMarketing post summary: " + JSON.stringify(postSummary) +
+            "\nPublic Facebook prospect results (unverified; owner review required): " + JSON.stringify(prospectRows.results || []) +
+            "\nLatest prospect search usage: " + JSON.stringify(searchUsage || null) +
             "\nOffice activity summary for the last 7 days: " + JSON.stringify(activitySummary)
         }
       ]
@@ -189,15 +194,14 @@ async function runMiaProspectSearch(env) {
     const existing = await env.DB.prepare("SELECT query_count FROM marketing_search_runs WHERE search_date = ?").bind(day).first();
     let used = Number(existing && existing.query_count) || 0;
     if (used >= 2) return;
-    const querySets = [
-      "site:facebook.com/groups Fairview Quezon City staycation transient condo short stay accommodation",
-      "site:facebook.com Fairview Quezon City looking for staycation transient accommodation short stay",
+    const fairviewPriorityQuery = "site:facebook.com/groups Fairview Quezon City staycation transient condo short stay accommodation";
+    const rotatingQueries = [
       "site:facebook.com/groups Quezon City staycation travel accommodation short stay",
       "site:facebook.com/groups Tagaytay staycation accommodation travel Philippines",
       "site:facebook.com Tagaytay looking for staycation accommodation short getaway Philippines"
     ];
     const dayNumber = Math.floor(new Date(day + "T00:00:00+08:00").getTime() / 86400000);
-    const selected = [querySets[(dayNumber * 2) % querySets.length], querySets[(dayNumber * 2 + 1) % querySets.length]];
+    const selected = [fairviewPriorityQuery, rotatingQueries[dayNumber % rotatingQueries.length]];
     await env.DB.prepare("INSERT INTO marketing_search_runs (search_date, query_count, credits_used, status) VALUES (?, 0, 0, 'running') ON CONFLICT(search_date) DO NOTHING").bind(day).run();
     for (const query of selected) {
       const reservation = await env.DB.prepare("UPDATE marketing_search_runs SET query_count = query_count + 1, status = 'running', updated_at = CURRENT_TIMESTAMP WHERE search_date = ? AND query_count < 2").bind(day).run();
@@ -858,6 +862,21 @@ async function handleOfficeApi(request, env) {
         env.DB.prepare("SELECT search_date, query_count, credits_used, status FROM marketing_search_runs ORDER BY search_date DESC LIMIT 1").first()
       ]);
       return json({ ok: true, prospects: prospects.results || [], daily_usage: usage || null, daily_limit: 2 });
+    }
+
+    if (request.method === "PATCH" && /^\/api\/office\/marketing\/prospects\/\d+$/.test(path)) {
+      await ensureMarketingProspectsTables(env);
+      const prospectId = Number(path.split("/").pop());
+      const body = await request.json();
+      const status = String(body.status || "");
+      if (!Number.isInteger(prospectId) || prospectId < 1 || !["needs_review", "relevant", "not_relevant"].includes(status)) {
+        return json({ error: "Invalid prospect ID or review status." }, 400);
+      }
+      const prospect = await env.DB.prepare("SELECT id FROM marketing_prospects WHERE id = ?").bind(prospectId).first();
+      if (!prospect) return json({ error: "Prospect not found." }, 404);
+      await env.DB.prepare("UPDATE marketing_prospects SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(status, prospectId).run();
+      await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Prospect reviewed", "Public prospect #" + prospectId + " marked " + status + ".").run();
+      return json({ ok: true, prospect_id: prospectId, status });
     }
 
     if (request.method === "GET" && path === "/api/office/marketing/posts") {
