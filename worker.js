@@ -230,10 +230,10 @@ async function runMiaProspectSearch(env) {
           const snippet = String(item.content || "").slice(0, 1800);
           const path = parsed.pathname.toLowerCase();
           const combined = (title + " " + snippet).toLowerCase();
-          const buyerIntent = /\\b(looking for|lf|need|recommend|suggest|where can i|any suggestion|any recommendations|may alam ba|saan may|hanap ko|naghahanap)\\b/i.test(combined);
+          const buyerIntent = /\b(looking for|lf|need|recommend|suggest|where can i|any suggestion|any recommendations|may alam ba|saan may|hanap ko|naghahanap)\b/i.test(combined);
           // Only specific public posts with buyer-intent wording qualify as client prospects.
           // Generic group landing pages and Pages remain research results, not message targets.
-          const isSpecificPost = /\\/groups\\/[^/]+\\/(posts|permalink)\\/[^/]+|\\/posts\\/[^/]+/i.test(parsed.pathname);
+          const isSpecificPost = /\/groups\/[^/]+\/(posts|permalink)\/[^/]+|\/posts\/[^/]+/i.test(parsed.pathname);
           const type = buyerIntent && isSpecificPost ? "client" : (path.includes("/groups/") ? "group" : "page");
           await env.DB.prepare("INSERT INTO marketing_prospects (prospect_type, title, url, snippet, source_query) VALUES (?, ?, ?, ?, ?) ON CONFLICT(url) DO UPDATE SET title = excluded.title, snippet = excluded.snippet, source_query = excluded.source_query, updated_at = CURRENT_TIMESTAMP").bind(type, title, url, snippet, query).run();
           if (type === "client") {
@@ -599,12 +599,12 @@ function requestsEnglish(message) {
 
 async function translateMessengerReplyToEnglish(message, env) {
   if (!env.AI || typeof env.AI.run !== "function") {
-    return "Thank you for your message. Welcome to Pahingahan Tagaytay! Our rate is PHP 1,500 per night for 2 guests. The one-bedroom unit has a balcony with a view of Taal and includes Wi-Fi, Netflix, air conditioning, TV, rice cooker, microwave, electric kettle, refrigerator, and utensils. Please let us know your preferred date so we can check availability.";
+    return "Thank you for your message. Please let us know which Pahingahan property you are interested in and your question. We will share the verified rate, amenities, and booking details for that property.";
   }
   try {
     const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
       messages: [
-        { role:"system", content:"Translate the supplied Pahingahan Tagaytay customer-service reply into natural, polite English. Preserve every date, price, condition, and meaning exactly. Do not add facts, examples, offers, or details. Output only the translated reply." },
+        { role:"system", content:"Translate the supplied Pahingahan Staycation customer-service reply into natural, polite English. Preserve every property name, date, price, condition, and meaning exactly. Do not add facts, examples, offers, or details. Output only the translated reply." },
         { role:"user", content:String(message || "").slice(0, 1800) }
       ],
       max_tokens:500,
@@ -637,8 +637,66 @@ async function buildMessengerReply(message, env, senderId) {
   return language === "english" ? await translateMessengerReplyToEnglish(reply, env) : reply;
 }
 
+function detectStaycationProperty(message) {
+  const s = String(message || "").toLowerCase();
+  if (/(the trees|trees residences|trees fairview|fairview)/.test(s)) return "fairview";
+  if (/(pahingahan tagaytay|tagaytay)/.test(s)) return "tagaytay";
+  return null;
+}
+
+async function getSelectedStaycationProperty(env, senderId, message) {
+  const detected = detectStaycationProperty(message);
+  if (!env.DB || !senderId) return detected || "tagaytay";
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS messenger_property_preferences (sender_id TEXT PRIMARY KEY, property_key TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+    if (detected) {
+      await env.DB.prepare("INSERT INTO messenger_property_preferences (sender_id, property_key, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(sender_id) DO UPDATE SET property_key = excluded.property_key, updated_at = CURRENT_TIMESTAMP").bind(senderId, detected).run();
+      return detected;
+    }
+    const saved = await env.DB.prepare("SELECT property_key FROM messenger_property_preferences WHERE sender_id = ?").bind(senderId).first();
+    return saved && saved.property_key === "fairview" ? "fairview" : "tagaytay";
+  } catch (error) {
+    console.error("Messenger property preference error:", error && error.message);
+    return detected || "tagaytay";
+  }
+}
+
+function buildFairviewFaqReply(message) {
+  const s = String(message || "").toLowerCase().trim();
+  const rate = "₱1,299 po for 2 guests for a 22-hour stay. Required po ang 50% downpayment na ₱649.50, at ang remaining balance ay ₱649.50. Check-in ay 2:00 PM at check-out ay 12:00 noon kinabukasan.";
+  const amenities = "Ang The Trees Fairview po ay 2 bedrooms at 1 bathroom. Amenities include 35 Mbps unlimited Wi-Fi, Netflix, air-conditioned unit, Android TV, home theater, two-door refrigerator, shower heater, microwave, complete kitchen utensils, Samgyup griller, Nintendo Wii with games, at board/card games. 😊";
+  if (hasAny(s, ["available", "availability", "bakante", "may slot", "open pa", "vacant", "free pa", "booking", "book", "reservation", "mag-reserve", "mag reserve", "pa-book", "pabook"])) {
+    return "Sure po! 😊 The Trees Fairview po ba ang preferred property ninyo? Pakibigay ang preferred date at bilang ng guests. Ipa-verify po muna namin sa owner/admin ang availability dahil hindi pa naka-connect ang sariling live calendar ng Fairview. Hindi po muna kami magko-confirm ng slot hangga't hindi verified.";
+  }
+  if (hasAny(s, ["payment", "downpayment", "down payment", "deposit", "magbabayad", "bayad", "gcash", "bank", "receipt", "resibo"])) {
+    return "For The Trees Fairview po, required ang 50% downpayment na ₱649.50 mula sa ₱1,299 rate. Ang remaining balance ay ₱649.50. Owner/admin po mismo ang magbibigay ng payment instructions. Hindi pa confirmed ang booking hangga't hindi verified ang payment at naibigay ang final confirmation. 😊";
+  }
+  if (hasAny(s, ["magkano", "presyo", "price", "rate", "rates", "hm", "how much", "cost", "budget"])) {
+    return "The Trees Fairview po ay ₱1,299 for 2 guests for a 22-hour stay. Required ang 50% downpayment na ₱649.50; remaining balance ay ₱649.50. Check-in ay 2:00 PM at check-out ay 12:00 noon kinabukasan. 😊";
+  }
+  if (hasAny(s, ["amenities", "facilities", "included", "inclusions", "what's included", "what is included", "ano ang kasama", "ano po kasama", "anong kasama", "wifi", "wi-fi", "netflix", "aircon", "air conditioning", "refrigerator", "ref", "utensils", "wii", "griller", "samgyup", "home theater", "heater"])) return amenities;
+  if (hasAny(s, ["pool", "swimming", "kids", "bata", "children", "swimwear", "attire"])) {
+    return "Open po ang pool at kids are allowed. Pool fee: ₱150/head on regular days and ₱300/head on holidays. All ages are charged, and proper swimming attire is required. 😊";
+  }
+  if (hasAny(s, ["location", "address", "saan", "where"])) {
+    return "The Trees Fairview po ay nasa Trees Residences, near SM Fairview, Quezon City. Para sa exact building/unit details at directions, owner/admin po ang magbibigay ng verified information. 😊";
+  }
+  if (hasAny(s, ["check in", "check-in", "checkin", "check out", "check-out", "checkout", "ilang oras", "how many hours", "duration", "gaano katagal", "oras"])) {
+    return "22 hours po ang stay sa The Trees Fairview. Check-in ay 2:00 PM at check-out ay 12:00 noon kinabukasan. 😊";
+  }
+  if (hasAny(s, ["bedroom", "room", "bathroom", "br", "toilet", "cr"])) {
+    return "The Trees Fairview po ay may 2 bedrooms at 1 bathroom. 😊";
+  }
+  if (s.length < 25 || hasAny(s, ["hello", "hi", "good morning", "good afternoon", "good evening", "magandang araw"])) {
+    return "Hello po! Welcome sa The Trees Fairview. 😊 Ano pong maitutulong namin? Maaari po kayong magtanong tungkol sa rate, amenities, pool, o booking.";
+  }
+  return "Thank you po for your interest sa The Trees Fairview! 😊 " + rate + " " + amenities + " For booking, pakibigay po ang preferred date at number of guests para maipasa namin sa owner/admin ang availability check.";
+}
+
 async function buildMessengerReplyCore(message, env, senderId) {
   const lowerMessage = String(message || '').toLowerCase();
+  const selectedProperty = await getSelectedStaycationProperty(env, senderId, message);
+  if (selectedProperty === "fairview") return buildFairviewFaqReply(message);
   if (asksMonthlyAvailability(message)) {
     try {
       const monthInfo = requestedAvailabilityMonth(message);
