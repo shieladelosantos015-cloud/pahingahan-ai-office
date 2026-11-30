@@ -219,7 +219,7 @@ async function runMiaProspectSearch(env) {
         for (const item of (Array.isArray(data.results) ? data.results : [])) {
           let parsed;
           try { parsed = new URL(item.url); } catch { continue; }
-          if (!/(^|\\.)facebook\\.com$/i.test(parsed.hostname)) continue;
+          if (!/(^|\.)facebook\.com$/i.test(parsed.hostname)) continue;
           const url = parsed.origin + parsed.pathname + parsed.search;
           const title = String(item.title || "Facebook result").slice(0, 500);
           const snippet = String(item.content || "").slice(0, 1800);
