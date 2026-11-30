@@ -466,8 +466,16 @@ $("miaGeneratePost").onclick=async()=>{
 };
 $("miaRefreshPosts").onclick=async()=>{try{const result=await api("/api/office/marketing/posts");renderMiaPosts(result.posts||[]);$("miaPostStatus").textContent="Draft list refreshed."}catch(e){$("miaPostStatus").textContent=e.message}};
 $("miaPostList").addEventListener("click",async e=>{
- const btn=e.target.closest("button[data-publish-mia]");if(!btn)return;
- const id=Number(btn.dataset.publishMia);
+ const btn=e.target.closest("button[data-publish-mia],button[data-reject-mia]");if(!btn)return;
+ const id=Number(btn.dataset.publishMia||btn.dataset.rejectMia);
+ const rejecting=btn.hasAttribute("data-reject-mia");
+ if(rejecting){
+  if(!confirm("Mark POST #"+id+" as NOT APPROVED? It will not be published."))return;
+  btn.disabled=true;btn.textContent="UPDATING...";
+  try{await api("/api/office/marketing/posts/"+id+"/reject","POST",{});$("miaPostStatus").textContent="Post #"+id+" marked NOT APPROVED.";await refresh()}
+  catch(err){$("miaPostStatus").textContent="Could not update post: "+err.message;btn.disabled=false;btn.textContent="NOT APPROVED"}
+  return;
+ }
  if(!confirm("APPROVE & PUBLISH this exact post to the connected Facebook Page? This action will publish it publicly."))return;
  btn.disabled=true;btn.textContent="PUBLISHING...";
  try{const result=await api("/api/office/marketing/posts/"+id+"/publish","POST",{});$("miaPostStatus").textContent="Published successfully. Facebook post ID: "+result.facebook_post_id;await refresh()}
