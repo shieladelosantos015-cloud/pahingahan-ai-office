@@ -426,7 +426,8 @@ async function ensureMessengerTables(env) {
   const statements = [
     "CREATE TABLE IF NOT EXISTS messenger_preferences (sender_id TEXT PRIMARY KEY, language TEXT NOT NULL DEFAULT 'filipino', updated_at TEXT DEFAULT CURRENT_TIMESTAMP)",
     "CREATE TABLE IF NOT EXISTS messenger_property_preferences (sender_id TEXT PRIMARY KEY, property_key TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)",
-    "CREATE TABLE IF NOT EXISTS booking_inquiries (id INTEGER PRIMARY KEY AUTOINCREMENT, sender_id TEXT NOT NULL, requested_date TEXT NOT NULL, client_name TEXT, guests INTEGER, property_key TEXT, status TEXT NOT NULL DEFAULT 'awaiting_details', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)"
+    "CREATE TABLE IF NOT EXISTS booking_inquiries (id INTEGER PRIMARY KEY AUTOINCREMENT, sender_id TEXT NOT NULL, requested_date TEXT NOT NULL, client_name TEXT, guests INTEGER, property_key TEXT, status TEXT NOT NULL DEFAULT 'awaiting_details', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)",
+    "CREATE TABLE IF NOT EXISTS messenger_handoffs (sender_id TEXT PRIMARY KEY, task_id INTEGER NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)"
   ];
   if (typeof env.DB.batch === "function") {
     await env.DB.batch(statements.map((sql) => env.DB.prepare(sql)));
@@ -481,6 +482,13 @@ async function processWebhookEvents(body, env) {
       await sendMessengerReply(senderId, reply, env);
       processedCount++;
       console.log("Messenger reply sent successfully.");
+      if (env.DB) {
+        try {
+          await createMessengerTeamHandoff(env, senderId, messageText, reply);
+        } catch (handoffError) {
+          console.error("Messenger Team handoff failed without interrupting the customer reply:", String(handoffError && handoffError.message || handoffError).slice(0, 400));
+        }
+      }
     } catch (error) {
       failedCount++;
       const detail = String(error && error.message || error || "Unknown error");
@@ -499,6 +507,56 @@ async function processWebhookEvents(body, env) {
   }
   console.log("Messenger event processing finished:", JSON.stringify({ processedCount, failedCount }));
 }
+async function createMessengerTeamHandoff(env, senderId, messageText, aiReply) {
+  if (!env.DB || !senderId) return { created: false, reason: "database unavailable" };
+  const existing = await env.DB.prepare(
+    "SELECT mh.task_id, t.status FROM messenger_handoffs mh LEFT JOIN tasks t ON t.id = mh.task_id WHERE mh.sender_id = ? LIMIT 1"
+  ).bind(senderId).first();
+
+  const customerMessage = String(messageText || "[Customer sent an attachment or postback without text]").slice(0, 1200);
+  const handoffNote = [
+    "",
+    "",
+    "NEW CUSTOMER MESSAGE (" + new Date().toISOString() + "):",
+    customerMessage,
+    "AI reply sent/attempted: " + String(aiReply || "").slice(0, 700),
+    "Action: Review the conversation, answer follow-up questions, collect preferred property/date/guest count as needed, and coordinate with Booking & Scheduling. Never promise availability or confirm a reservation without owner verification. Owner personally provides payment details, verifies payment, and gives final confirmation."
+  ].join("\\n");
+
+  if (existing && existing.task_id && existing.status && !["completed", "blocked"].includes(existing.status)) {
+    await env.DB.prepare(
+      "UPDATE tasks SET description = substr(description || ?, 1, 6000), updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+    ).bind(handoffNote, existing.task_id).run();
+    await env.DB.prepare(
+      "UPDATE messenger_handoffs SET updated_at = CURRENT_TIMESTAMP WHERE sender_id = ?"
+    ).bind(senderId).run();
+    return { created: false, updated: true, task_id: existing.task_id };
+  }
+
+  const title = "New Facebook Page inquiry — customer " + String(senderId).slice(-8);
+  const description = [
+    "AUTOMATIC MESSENGER HANDOFF",
+    "A customer initiated a conversation with the Pahingahan Staycation Facebook Page.",
+    "Internal Messenger sender ID: " + String(senderId),
+    "Latest customer message: " + customerMessage,
+    "AI reply sent/attempted: " + String(aiReply || "").slice(0, 700),
+    "Messaging Team: Review and continue the conversation. Ask for preferred property, date, and number of guests when relevant. Do not claim availability or confirm a booking without owner verification. Owner personally provides payment details, verifies payment, and gives final confirmation."
+  ].join("\\n");
+
+  const task = await env.DB.prepare(
+    "INSERT INTO tasks (title, description, assigned_agent, status, priority) VALUES (?, ?, 'Messaging Team', 'pending', 'high')"
+  ).bind(title, description).run();
+  const taskId = task.meta && task.meta.last_row_id;
+  if (!taskId) throw new Error("Messaging Team task was not assigned an ID.");
+  await env.DB.prepare(
+    "INSERT INTO messenger_handoffs (sender_id, task_id, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(sender_id) DO UPDATE SET task_id = excluded.task_id, updated_at = CURRENT_TIMESTAMP"
+  ).bind(senderId, taskId).run();
+  await env.DB.prepare(
+    "INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)"
+  ).bind("Messaging Team", "Messenger inquiry handed off", "New Page conversation assigned to Messaging Team task #" + taskId + ".").run();
+  return { created: true, task_id: taskId, assigned_agent: "Messaging Team" };
+}
+
 function extractRequestedDate(message) {
   const text = String(message || "").toLowerCase();
   let match = text.match(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/);
