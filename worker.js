@@ -749,9 +749,9 @@ async function buildMessengerReply(message, env, senderId) {
 
 function detectStaycationProperty(message) {
   const s = String(message || "").toLowerCase();
-  if (/\b(cabin\s*1|cabin one|exclusive cabin)\b/.test(s)) return "cabin1";
-  if (/\b(cabin\s*2|cabin two|cabin gold)\b/.test(s)) return "cabin2";
-  if (/\b(property\s*1|blue lagoon|bohol views?)\b/.test(s)) return "property1";
+  if (/^\s*1\s*$/.test(s) || /\b(cabin\s*1|cabin one|exclusive cabin)\b/.test(s)) return "cabin1";
+  if (/^\s*2\s*$/.test(s) || /\b(cabin\s*2|cabin two|cabin gold)\b/.test(s)) return "cabin2";
+  if (/^\s*3\s*$/.test(s) || /\b(property\s*1|blue lagoon|bohol views?)\b/.test(s)) return "property1";
   return null;
 }
 
