@@ -1387,6 +1387,7 @@ function getMarketingPostFacts(propertyKey) {
         if (/(?:additional|extra)\s+(?:guests?|persons?)/i.test(caption) && !/₱\s*350\b/i.test(caption)) {
           return json({ error: "Hindi pumasa sa additional-guest price check. Dapat ₱350 lamang bawat additional guest." }, 502);
         }
+        if (!/₱\s*350\b/i.test(caption)) caption += "\nAdditional guests: ₱350 each, within the property maximum capacity.";
       }
       const otherNames = Object.entries(PAHINGAHAN_PROPERTIES)
         .filter(([key]) => key !== propertyKey)
