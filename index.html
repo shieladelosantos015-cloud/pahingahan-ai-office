@@ -622,13 +622,22 @@ async function ensureMiaPostGraphic(post){
   let imageData=createMiaAmenitiesGraphic(post.graphic_data);
   if(imageData.length>790000)imageData=createMiaAmenitiesGraphic(post.graphic_data,"image/jpeg");
   if(imageData.length>800000)throw new Error("Graphic is larger than the allowed upload size.");
+  const placeholder=document.querySelector('[data-mia-graphic-status="'+id+'"]');
+  if(placeholder){
+   const preview=document.createElement("img");
+   preview.alt="Preview of generated text-only amenities graphic";
+   preview.style.cssText="display:block;width:100%;max-width:420px;height:auto;border-radius:12px;margin:10px 0;background:transparent";
+   preview.src=imageData;
+   placeholder.replaceWith(preview);
+  }
+  if(statusBox)statusBox.textContent="Graphic preview ready. Saving it to the approval draft...";
   await api("/api/office/marketing/posts/"+id+"/image","POST",{image_data:imageData});
-  if(statusBox)statusBox.textContent="Amenities graphic created for POST #"+id+".";
+  if(statusBox)statusBox.textContent="Amenities graphic saved for POST #"+id+".";
   await refresh();
  }catch(error){
-  if(statusBox)statusBox.textContent="Amenities graphic failed for POST #"+id+": "+error.message+". Do not publish this draft yet.";
+  if(statusBox)statusBox.textContent="Amenities graphic upload failed for POST #"+id+": "+error.message+". Preview may be visible, but do not publish until saved.";
   const placeholder=document.querySelector('[data-mia-graphic-status="'+id+'"]');
-  if(placeholder)placeholder.textContent="GRAPHIC NOT READY — "+error.message;
+  if(placeholder)placeholder.textContent="GRAPHIC SAVE FAILED — "+error.message;
  }finally{miaGraphicJobs.delete(id)}
 }
 function showStatus(msg,good=false){status.textContent=msg;status.style.borderLeftColor=good?"#69c58b":"#e7bf70"}
