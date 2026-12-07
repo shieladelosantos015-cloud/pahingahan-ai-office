@@ -1339,8 +1339,8 @@ function getMarketingPostFacts(propertyKey) {
         .filter(([key]) => key !== propertyKey)
         .flatMap(([key, item]) => [item.name, key === "cabin2" ? "Cabin Gold" : key === "property1" ? "Blue Lagoon" : "Cabin 1"])
         .filter(name => name && caption.toLowerCase().includes(name.toLowerCase()));
-      const hasPlaceholder = /\\[(location|town\\/province|address|insert[^\\]]*)\\]/i.test(caption);
-      const wrongCabinOneCapacity = propertyKey === "cabin1" && /\\b4\\s*[-–to]+\\s*6\\s*(people|guests|pax)\\b/i.test(caption);
+      const hasPlaceholder = /\[(location|town\/province|address|insert[^\]]*)\]/i.test(caption);
+      const wrongCabinOneCapacity = propertyKey === "cabin1" && /\b4\s*[-–to]+\s*6\s*(people|guests|pax)\b/i.test(caption);
       if (otherNames.length || hasPlaceholder || wrongCabinOneCapacity) {
         return json({ error: "Hindi pumasa sa property fact-check ang caption. Walang draft na na-save. Subukan ulit o gawing mas malinaw ang instruction." }, 502);
       }
