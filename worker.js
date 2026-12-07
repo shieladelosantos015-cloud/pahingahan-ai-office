@@ -1409,7 +1409,7 @@ function getMarketingPostFacts(propertyKey) {
           maximum_capacity: propertyFacts.maximum_capacity,
           additional_guest_rate: propertyFacts.additional_guest_rate,
           location: propertyFacts.location,
-          amenities: propertyFacts.confirmed_amenities.slice(0, 8),
+          amenities: propertyFacts.confirmed_amenities,
           children_policy: propertyFacts.children_policy,
           booking_policy: propertyFacts.booking_policy
         }
