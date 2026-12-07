@@ -109,11 +109,35 @@ button:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px
 @media(max-width:700px){#topbar{justify-content:flex-start;flex-wrap:wrap;max-width:100%;right:8px}#topbar button{font-size:9px;padding:8px 9px;min-height:36px}#brandCard{top:105px}}
 @media(prefers-reduced-motion:reduce){.liveDot,#brandCard,.chatMsg,.typingDots span{animation:none!important}button{transition:none!important}}
 </style>
+<style id="aiCrewStyles">
+/* AI Crew workspace — integrated add-on; existing office styles and controls remain intact */
+#crewModal{display:none;position:fixed;inset:0;z-index:40;background:#050b08f2;backdrop-filter:blur(8px);padding:12px;overflow:auto}
+#crewPanel{max-width:900px;margin:8px auto;background:linear-gradient(145deg,#172b20,#0b160f);border:1px solid #8b9b70;border-radius:16px;padding:15px;box-shadow:0 24px 80px #000c;color:var(--cream)}
+#crewHead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+#crewHead h2{margin:4px 0;color:var(--gold);font-size:18px}
+.crewGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px}
+.crewCard{background:#0b170f;border:1px solid #52664c;border-radius:11px;padding:12px;min-width:0}
+.crewCard h3{margin:0 0 9px;color:var(--gold);font-size:11px;letter-spacing:.08em}
+.crewStaff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.crewStaff button{display:flex;align-items:center;gap:8px;text-align:left;padding:9px;min-width:0}
+.crewStaff button.selected{border-color:var(--gold);background:#3a4229}
+.crewAvatar{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:#172218;font-weight:900;flex:none}
+.crewStaff small{display:block;color:#c0cbb9;font-size:9px;font-weight:500}
+.crewField{display:grid;gap:4px;margin:8px 0;color:#d8e3d1;font-size:10px;font-weight:700}
+.crewField input,.crewField textarea,.crewField select{width:100%;background:#09140e;color:#f4ead4;border:1px solid #66795e;border-radius:8px;padding:10px;font:12px system-ui;min-width:0}
+.crewField textarea{min-height:78px;resize:vertical}
+.crewStatus{font-size:10px;line-height:1.5;color:#c5d2c0;min-height:24px;overflow-wrap:anywhere}
+.crewItem{border:1px solid #4d634b;border-radius:9px;padding:10px;background:#101e14;margin:7px 0;font-size:11px;overflow-wrap:anywhere}
+.crewItem p{white-space:pre-wrap;max-height:180px;overflow:auto;line-height:1.5}
+.crewMuted{color:#b7c4ad;font-size:10px;line-height:1.5}
+.crewActions{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:650px){#crewModal{padding:5px}#crewPanel{margin:2px auto;padding:10px}.crewGrid{grid-template-columns:1fr}.crewStaff{grid-template-columns:repeat(2,minmax(0,1fr))}#crewHead h2{font-size:15px}}
+</style>
 </head>
 <body><div id="app">
 <header><div class="brand">🏡 PAHINGAHAN AI OFFICE<small>VIRTUAL HEADQUARTERS · OWNER CONTROL</small></div><div id="headerRight"><span class="liveDot"></span><span>OFFICE SIMULATION ONLINE</span></div></header>
 <main id="main"><canvas id="view"></canvas>
-<div id="topbar"><button id="overview" class="active">TOP VIEW</button><button id="first">WALK MODE</button><button id="reset">RESET</button><button id="zoomIn">ZOOM +</button><button id="zoomOut">ZOOM −</button><button id="followAgent">FOLLOW AGENT</button><button id="clientHunt" class="gold">CLIENT HUNTING</button><button id="followFinder">FOLLOW-TO-FOLLOW</button><button id="taskDesk">TASK DESK</button><button id="managerDesk" class="gold">MANAGER</button><button id="openTeamChat">TEAM CHAT</button></div>
+<div id="topbar"><button id="overview" class="active">TOP VIEW</button><button id="first">WALK MODE</button><button id="reset">RESET</button><button id="zoomIn">ZOOM +</button><button id="zoomOut">ZOOM −</button><button id="followAgent">FOLLOW AGENT</button><button id="clientHunt" class="gold">CLIENT HUNTING</button><button id="followFinder">FOLLOW-TO-FOLLOW</button><button id="taskDesk">TASK DESK</button><button id="managerDesk" class="gold">MANAGER</button><button id="openTeamChat">TEAM CHAT</button><button id="openAICrew" class="gold">AI CREW</button></div>
 <section id="brandCard"><div class="eyebrow">PAHINGAHAN · HQ</div><div class="big">Operations Floor</div><div class="sub">Five departments · Owner-controlled booking approval · 3D virtual workspace</div></section>
 <aside id="side">
  <section class="card"><h3>✦ TEAM STATUS</h3>
@@ -717,4 +741,162 @@ list.addEventListener("click",async e=>{
  document.getElementById("closeTeamChat").onclick=close;
  modal.addEventListener("click",e=>{if(e.target===modal)close()});
 })();
-</script></body></html>
+</script>
+<div id="crewModal" role="dialog" aria-modal="true" aria-labelledby="crewTitle">
+ <section id="crewPanel">
+  <div id="crewHead">
+   <div><div class="eyebrow">PAHINGAHAN · AI WORKSPACE</div><h2 id="crewTitle">AI Crew & Approval Desk</h2><div class="crewMuted">Cloud-based tasks and approval queue · Owner control stays with you</div></div>
+   <button id="crewClose">CLOSE ✕</button>
+  </div>
+  <div class="crewCard" style="margin-bottom:12px">
+   <h3>✦ YOUR FIVE AI EMPLOYEES</h3>
+   <div class="crewStaff" id="crewStaff">
+    <button type="button" data-crew-agent="Michael" class="selected"><span class="crewAvatar" style="background:#80a7d7">M</span><span>Michael<small>General Manager</small></span></button>
+    <button type="button" data-crew-agent="Emma"><span class="crewAvatar" style="background:#d99abb">E</span><span>Emma<small>Guest Relations</small></span></button>
+    <button type="button" data-crew-agent="Jake"><span class="crewAvatar" style="background:#79c5d2">J</span><span>Jake<small>Booking Coordinator</small></span></button>
+    <button type="button" data-crew-agent="Ryan"><span class="crewAvatar" style="background:#d6ad68">R</span><span>Ryan<small>Payment Monitor</small></span></button>
+    <button type="button" data-crew-agent="Mia"><span class="crewAvatar" style="background:#79a86f">M</span><span>Mia<small>Marketing Manager</small></span></button>
+   </div>
+  </div>
+  <div class="crewGrid">
+   <div class="crewCard">
+    <h3 id="crewTaskHeading">MICHAEL · ASSIGN WORK</h3>
+    <p class="crewMuted">Gumawa ng task at i-save ito sa Cloudflare D1. Ang task execution ay depende sa department support na kasalukuyang nasa Worker.</p>
+    <label class="crewField">TASK TITLE<input id="crewTaskTitle" maxlength="200" placeholder="Hal. Review today's guest inquiries"></label>
+    <label class="crewField">INSTRUCTIONS<textarea id="crewTaskDescription" maxlength="3000" placeholder="Ilagay ang detalye at inaasahang output..."></textarea></label>
+    <label class="crewField">PRIORITY<select id="crewTaskPriority"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></label>
+    <div class="crewActions"><button id="crewCreateTask" class="gold">SAVE CLOUD TASK</button><button id="crewDelegate">ASK MICHAEL TO DELEGATE</button></div>
+    <p id="crewTaskStatus" class="crewStatus" aria-live="polite">Connect using your existing Office Access Key.</p>
+    <h3 style="margin-top:14px">CLOUD TASKS</h3><div id="crewTaskList" class="crewMuted">Connect to load tasks.</div>
+   </div>
+   <div class="crewCard">
+    <h3>MIA · FACEBOOK PROMOTIONAL POSTS</h3>
+    <p class="crewMuted">Gagawa si Mia ng caption gamit ang existing Workers AI. Lahat ng draft ay mase-save sa D1 at kailangan ng approval mo bago i-publish.</p>
+    <label class="crewField">POST IDEA<textarea id="crewPostBrief" maxlength="1200" placeholder="Hal. Weekend staycation promo para sa Fairview unit; gamitin lamang ang verified details..."></textarea></label>
+    <label class="crewField">PUBLIC HTTPS IMAGE URL (OPTIONAL)<input id="crewPostImage" type="url" placeholder="https://..."></label>
+    <div class="crewActions"><button id="crewGeneratePost" class="gold">GENERATE DRAFT</button><button id="crewRefreshPosts">REFRESH QUEUE</button></div>
+    <p id="crewPostStatus" class="crewStatus" aria-live="polite">Waiting for a post idea.</p>
+    <h3 style="margin-top:14px">OWNER APPROVAL QUEUE</h3><div id="crewPostList" class="crewMuted">Connect to load saved drafts.</div>
+   </div>
+  </div>
+  <p class="crewMuted" style="margin:12px 2px 0">Note: This workspace uses the existing Cloudflare Worker and D1. Publishing requires the Page token and Meta permissions to be valid. It does not automatically DM prospects. Booking/payment confirmation remains owner-controlled.</p>
+ </section>
+</div>
+
+
+<script id="aiCrewIntegration">
+(()=>{
+ const API="https://pahingahanaioffice.shieladelosantos015.workers.dev";
+ const $=id=>document.getElementById(id);
+ const modal=$("crewModal");
+ const keyName="pahingahan_office_key_session";
+ let selectedAgent="Michael";
+ const agentMap={
+  Michael:"General Manager",
+  Emma:"Customer Relations",
+  Jake:"Booking & Scheduling",
+  Ryan:"General Manager",
+  Mia:"Marketing Department"
+ };
+ function getKey(){return sessionStorage.getItem(keyName)||""}
+ function setStatus(id,msg,isError=false){const el=$(id);el.textContent=msg;el.style.color=isError?"#ff9a9a":"#c5d2c0"}
+ function encodeUtf8(s){const bytes=new TextEncoder().encode(s);let binary="";for(const b of bytes)binary+=String.fromCharCode(b);return btoa(binary)}
+ async function api(path,method="GET",body){
+  const key=getKey();
+  if(!key)throw new Error("Walang Office Access Key sa session. Buksan ang TASK DESK, i-connect ang key, at bumalik dito.");
+  const headers={"Content-Type":"application/json","X-Office-Key":encodeUtf8(key)};
+  const res=await fetch(API+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
+  const data=await res.json().catch(()=>({error:"Invalid server response"}));
+  if(!res.ok)throw new Error(data.error||("HTTP "+res.status));
+  return data;
+ }
+ function node(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+ function actionButton(label,fn,cls){
+  const b=node("button",cls||"",label);b.type="button";b.addEventListener("click",fn);return b;
+ }
+ function renderTasks(tasks){
+  const box=$("crewTaskList");box.textContent="";
+  if(!tasks.length){box.append(node("p","crewMuted","Wala pang cloud tasks."));return}
+  tasks.slice(0,12).forEach(t=>{
+   const card=node("div","crewItem");card.append(node("b","", "#"+t.id+" · "+t.title));
+   card.append(node("div","crewMuted",(t.assigned_agent||"Unassigned")+" · "+t.priority+" · "+t.status));
+   if(t.description)card.append(node("p","",t.description));
+   box.append(card);
+  });
+ }
+ async function loadTasks(){
+  try{const d=await api("/api/office");renderTasks(d.tasks||[]);setStatus("crewTaskStatus","Connected · Cloud tasks loaded.");}
+  catch(e){setStatus("crewTaskStatus",e.message,true)}
+ }
+ function renderPosts(posts){
+  const box=$("crewPostList");box.textContent="";
+  if(!posts.length){box.append(node("p","crewMuted","Wala pang saved post drafts."));return}
+  posts.forEach(post=>{
+   const card=node("div","crewItem");
+   const title=node("b","", "Draft #"+post.id+" · "+(post.status||"unknown"));card.append(title);
+   card.append(node("p","",post.caption||""));
+   if(post.image_url)card.append(node("div","crewMuted","May attached image URL."));
+   if(post.status==="pending_approval"){
+    const row=node("div","crewActions");
+    row.append(actionButton("APPROVE & PUBLISH",async()=>{
+     if(!confirm("I-publish ang draft #"+post.id+" sa connected Facebook Page?"))return;
+     try{setStatus("crewPostStatus","Publishing draft #"+post.id+"…");await api("/api/office/marketing/posts/"+post.id+"/publish","POST",{});setStatus("crewPostStatus","Naipadala ang publish request. I-refresh para makita ang status.");await loadPosts()}
+     catch(e){setStatus("crewPostStatus",e.message,true)}
+    },"gold"));
+    row.append(actionButton("NOT APPROVED",async()=>{
+     try{await api("/api/office/marketing/posts/"+post.id+"/reject","POST",{});setStatus("crewPostStatus","Marked as not approved.");await loadPosts()}
+     catch(e){setStatus("crewPostStatus",e.message,true)}
+    },""));
+    card.append(row);
+   }
+   box.append(card);
+  });
+ }
+ async function loadPosts(){
+  try{const d=await api("/api/office/marketing/posts");renderPosts(d.posts||[])}
+  catch(e){$("crewPostList").textContent=e.message;setStatus("crewPostStatus",e.message,true)}
+ }
+ $("openAICrew").addEventListener("click",()=>{modal.style.display="block";loadTasks();loadPosts()});
+ $("crewClose").addEventListener("click",()=>modal.style.display="none");
+ modal.addEventListener("click",e=>{if(e.target===modal)modal.style.display="none"});
+ $("crewStaff").addEventListener("click",e=>{
+  const b=e.target.closest("[data-crew-agent]");if(!b)return;
+  selectedAgent=b.dataset.crewAgent;
+  modal.querySelectorAll("[data-crew-agent]").forEach(x=>x.classList.toggle("selected",x===b));
+  $("crewTaskHeading").textContent=selectedAgent.toUpperCase()+" · ASSIGN WORK";
+ });
+ $("crewCreateTask").addEventListener("click",async()=>{
+  const title=$("crewTaskTitle").value.trim(),description=$("crewTaskDescription").value.trim();
+  if(!title){setStatus("crewTaskStatus","Ilagay muna ang task title.",true);return}
+  try{
+   await api("/api/office/tasks","POST",{title,description,assigned_agent:agentMap[selectedAgent],priority:$("crewTaskPriority").value});
+   $("crewTaskTitle").value="";$("crewTaskDescription").value="";
+   setStatus("crewTaskStatus","Na-save ang task sa Cloudflare D1 para kay "+selectedAgent+".");
+   await loadTasks();
+  }catch(e){setStatus("crewTaskStatus",e.message,true)}
+ });
+ $("crewDelegate").addEventListener("click",async()=>{
+  const instruction=$("crewTaskDescription").value.trim()||$("crewTaskTitle").value.trim();
+  if(!instruction){setStatus("crewTaskStatus","Ilagay muna ang instruction para kay Michael.",true);return}
+  try{
+   const d=await api("/api/office/manager/delegate","POST",{instruction});
+   setStatus("crewTaskStatus","Si Michael ay nagtalaga ng task sa "+(d.assigned_agent||"department")+".");
+   await loadTasks();
+  }catch(e){setStatus("crewTaskStatus",e.message,true)}
+ });
+ $("crewGeneratePost").addEventListener("click",async()=>{
+  const brief=$("crewPostBrief").value.trim(),image_url=$("crewPostImage").value.trim();
+  if(!brief){setStatus("crewPostStatus","Ilagay muna ang post idea.",true);return}
+  try{
+   setStatus("crewPostStatus","Mia is generating a draft…");
+   await api("/api/office/marketing/posts/generate","POST",{brief,image_url});
+   $("crewPostBrief").value="";
+   setStatus("crewPostStatus","Nagawa at na-save ang draft. Nasa approval queue na; walang ipo-post hangga't hindi mo inaaprubahan.");
+   await loadPosts();
+  }catch(e){setStatus("crewPostStatus",e.message,true)}
+ });
+ $("crewRefreshPosts").addEventListener("click",loadPosts);
+})();
+</script>
+
+</body></html>
