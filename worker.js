@@ -380,12 +380,17 @@ async function ensureMessengerTables(env) {
   const statements = [
     "CREATE TABLE IF NOT EXISTS messenger_preferences (sender_id TEXT PRIMARY KEY, language TEXT NOT NULL DEFAULT 'filipino', updated_at TEXT DEFAULT CURRENT_TIMESTAMP)",
     "CREATE TABLE IF NOT EXISTS messenger_property_preferences (sender_id TEXT PRIMARY KEY, property_key TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)",
-    "CREATE TABLE IF NOT EXISTS booking_inquiries (id INTEGER PRIMARY KEY AUTOINCREMENT, sender_id TEXT NOT NULL, requested_date TEXT NOT NULL, client_name TEXT, guests INTEGER, status TEXT NOT NULL DEFAULT 'awaiting_details', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)"
+    "CREATE TABLE IF NOT EXISTS booking_inquiries (id INTEGER PRIMARY KEY AUTOINCREMENT, sender_id TEXT NOT NULL, requested_date TEXT NOT NULL, client_name TEXT, guests INTEGER, property_key TEXT, status TEXT NOT NULL DEFAULT 'awaiting_details', created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)"
   ];
   if (typeof env.DB.batch === "function") {
     await env.DB.batch(statements.map((sql) => env.DB.prepare(sql)));
   } else {
     for (const sql of statements) await env.DB.prepare(sql).run();
+  }
+  try {
+    await env.DB.prepare("ALTER TABLE booking_inquiries ADD COLUMN property_key TEXT").run();
+  } catch (error) {
+    if (!/duplicate column name/i.test(String(error && error.message || error))) throw error;
   }
 }
 
@@ -832,6 +837,77 @@ async function buildMessengerReplyCore(message, env, senderId) {
   const selectedProperty = await getSelectedStaycationProperty(env, senderId, message);
   if (isLegitimacyConcern(message)) return buildLegitimacyReply(selectedProperty);
   if (!selectedProperty) return propertyChoiceReply();
+
+  const lowerMessage = String(message || "").toLowerCase();
+  const asksCalendarImage = hasAny(lowerMessage, [
+    "picture of calendar", "photo of calendar", "calendar picture", "calendar photo",
+    "send calendar", "show calendar", "calendar image", "picture ng calendar",
+    "photo ng calendar", "screenshot ng calendar", "calendar po", "calendar",
+    "available dates", "open dates", "available slots", "bakanteng dates"
+  ]);
+
+  // Keep the old month/calendar-image utilities in the Worker, but do not use
+  // one legacy shared calendar for a different property and risk false availability.
+  if (asksMonthlyAvailability(message) || asksCalendarImage) {
+    return "Salamat po! 😊 Naka-note ang inquiry ninyo para sa " +
+      PAHINGAHAN_PROPERTIES[selectedProperty].name +
+      ". Hindi pa naka-connect ang magkakahiwalay na live calendar para sa bawat Tanay property, kaya owner/admin po muna ang magve-verify ng dates. Ayokong magpakita ng calendar o magsabi ng available dates na maaaring para sa ibang property.";
+  }
+
+  if (!env.DB) return "Pasensya na po, may temporary issue sa booking system. Owner/admin po muna ang mag-a-assist sa inyo. 😊";
+
+  const activeInquiry = await getActiveBookingInquiry(env, senderId);
+  if (activeInquiry && activeInquiry.status === "awaiting_details") {
+    const inquiryProperty = PAHINGAHAN_PROPERTIES[activeInquiry.property_key]
+      ? activeInquiry.property_key
+      : selectedProperty;
+    const saved = await saveBookingInquiryDetails(env, activeInquiry, parseBookingDetails(message));
+    if (saved.status === "awaiting_owner_payment") {
+      const amount = propertyPriceForGuests(inquiryProperty, saved.guests);
+      let rateText = " Ipa-confirm po muna natin sa owner ang tamang package rate para sa guest count ninyo.";
+      if (amount) {
+        rateText = " Ang package rate para sa " + saved.guests + " guests ay ₱" +
+          amount.toLocaleString("en-PH") + "; 50% downpayment ay ₱" +
+          (amount / 2).toLocaleString("en-PH") + ". Puwede rin ang full payment.";
+      }
+      return "Salamat po, " + saved.name + "! 😊 Na-note na ang booking request ninyo para sa " +
+        activeInquiry.requested_date + " sa " + PAHINGAHAN_PROPERTIES[inquiryProperty].name +
+        " para sa " + saved.guests + " guest(s)." + rateText +
+        " Iche-check muna ng owner ang availability. Hindi pa reserved ang slot hangga't hindi verified ang payment at naibigay ang final confirmation. " +
+        HANDOFF;
+    }
+    const missing = [];
+    if (!saved.name) missing.push("pangalan");
+    if (!saved.guests) missing.push("bilang ng guests");
+    return "Salamat po! Pakibigay na lang po ang " + missing.join(" at ") +
+      " para maipasa ko ang booking request ninyo. 😊";
+  }
+
+  if (activeInquiry && activeInquiry.status === "awaiting_owner_payment") {
+    if (hasAny(lowerMessage, ["payment", "downpayment", "down payment", "bayad", "gcash", "bank", "deposit", "full", "ready", "sige", "go"])) return HANDOFF;
+    return "Naka-note na po ang booking request ninyo para sa " + activeInquiry.requested_date +
+      ". Owner/admin po ang magve-verify ng availability at magbibigay ng payment details kapag ready na. 😊";
+  }
+
+  const asksBooking = hasAny(lowerMessage, [
+    "available", "availability", "bakante", "may slot", "open pa", "vacant", "free pa",
+    "gusto mag book", "want to book", "mag book", "mag-book", "pa-book", "pabook",
+    "booking", "reservation", "reserve"
+  ]);
+  if (asksBooking) {
+    const date = extractRequestedDate(message);
+    if (!date) {
+      return "Sure po! 😊 Anong preferred check-in date ninyo at ilan po kayong guests? Ipa-verify muna natin sa owner ang availability ng " +
+        PAHINGAHAN_PROPERTIES[selectedProperty].name + ".";
+    }
+    await env.DB.prepare(
+      "INSERT INTO booking_inquiries (sender_id, requested_date, property_key, status) VALUES (?, ?, ?, 'awaiting_details')"
+    ).bind(senderId, date, selectedProperty).run();
+    return "Salamat po! 😊 Na-note ko ang preferred date na " + date + " para sa " +
+      PAHINGAHAN_PROPERTIES[selectedProperty].name +
+      ". Pakibigay po ang inyong pangalan at bilang ng guests. Iche-check muna ng owner ang availability; hindi pa confirmed o reserved ang booking.";
+  }
+
   return buildPropertyFaqReply(selectedProperty, message);
 }
 
