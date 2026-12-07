@@ -1363,7 +1363,131 @@ function getMarketingPostFacts(propertyKey) {
       await ensureMarketingPostsTable(env);
       const aiResult = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
         messages: [
-          { role: "system", content: "You are Mia, an experienced Filipino social-media marketing manager. Write a ready-to-post Facebook caption in natural, polished Taglish that sounds like a real person wrote it—not AI-generated, translated, stiff, or overly formal. Use clean grammar and everyday Filipino mixed naturally with familiar English. Avoid awkward phrases and repetitive sales lines. Use a truthful hook, short readable paragraphs, exact supplied price and capacity, tasteful emojis, and 3–5 relevant hashtags. CTA MUST invite guests to SEND A PRIVATE MESSAGE TO THE PAGE with their preferred date and number of guests. Never ask for booking details in public comments. Promote only the selected property and use only its supplied facts. Never invent amenities, views, activities, freebies, discounts, availability, schedules, or location. Mention 50% downpayment or full payment accepted and that the owner sends payment details, verifies payment, and gives final confirmation. Never claim availability or confirmed booking. Return only the caption.",
+          { role: "system", content: "You are Mia, an experienced Filipino social-media marketing manager. Write a ready-to-post Facebook caption in natural, polished Taglish that sounds like a real person wrote it—not AI-generated, translated, stiff, or overly formal. Use clean grammar and everyday Filipino mixed naturally with familiar English. Avoid awkward phrases and repetitive sales lines. Use a truthful hook, short readable paragraphs, exact supplied price and capacity, tasteful emojis, and 3–5 relevant hashtags. CTA MUST invite guests to SEND A PRIVATE MESSAGE TO THE PAGE with their preferred date and number of guests. Never ask for booking details in public comments. Promote only the selected property and use only its supplied facts. Never invent amenities, views, activities, freebies, discounts, availability, schedules, or location. Mention 50% downpayment or full payment accepted and that the owner sends payment details, verifies payment, and gives final confirmation. Never claim availability or confirmed booking. Return only the caption." },
+          { role: "user", content: "Create one promotional post for ONLY the selected property. Owner brief: " + brief + "\n\nVERIFIED FACTS FOR THIS PROPERTY ONLY: " + JSON.stringify(propertyFacts) }
+        ],
+        max_tokens: 450,
+        temperature: 0.55
+      });
+      function readText(value, depth = 0) {
+        if (depth > 6 || value == null) return "";
+        if (typeof value === "string") return value.trim();
+        if (typeof value === "object") {
+          for (const key of ["response", "generated_text", "text", "output", "content", "result"]) {
+            if (value[key] !== undefined) { const found = readText(value[key], depth + 1); if (found) return found; }
+          }
+          for (const nested of Object.values(value)) { const found = readText(nested, depth + 1); if (found) return found; }
+        }
+        return "";
+      }
+      const caption = readText(aiResult);
+      if (!caption) return json({ error: "Mia did not return a readable caption." }, 502);
+      const otherNames = Object.entries(PAHINGAHAN_PROPERTIES)
+        .filter(([key]) => key !== propertyKey)
+        .flatMap(([key, item]) => [item.name, key === "cabin2" ? "Cabin Gold" : key === "property1" ? "Blue Lagoon" : "Cabin 1"])
+        .filter(name => name && caption.toLowerCase().includes(name.toLowerCase()));
+      const hasPlaceholder = /\[(location|town\/province|address|insert[^\]]*)\]/i.test(caption);
+      const wrongCabinOneCapacity = propertyKey === "cabin1" && /\b4\s*[-–to]+\s*6\s*(people|guests|pax)\b/i.test(caption);
+      if (otherNames.length || hasPlaceholder || wrongCabinOneCapacity) {
+        return json({ error: "Hindi pumasa sa property fact-check ang caption. Walang draft na na-save. Subukan ulit o gawing mas malinaw ang instruction." }, 502);
+      }
+      const saved = await env.DB.prepare("INSERT INTO marketing_posts (brief, caption, image_url, status) VALUES (?, ?, ?, 'pending_approval')").bind(brief + " | PROPERTY: " + propertyKey, caption.slice(0, 5000), imageUrl || null).run();
+      const id = saved.meta && saved.meta.last_row_id;
+      await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Facebook post draft created", "Draft #" + id + " is waiting for owner approval.").run();
+      return json({
+        ok: true,
+        post: await env.DB.prepare("SELECT id, brief, caption, image_url, status, facebook_post_id, created_at, published_at FROM marketing_posts WHERE id = ?").bind(id).first(),
+        graphic_data: {
+          property_name: propertyFacts.property_name,
+          price: propertyFacts.price,
+          maximum_capacity: propertyFacts.maximum_capacity,
+          additional_guest_rate: propertyFacts.additional_guest_rate,
+          location: propertyFacts.location,
+          amenities: propertyFacts.confirmed_amenities.slice(0, 8),
+          children_policy: propertyFacts.children_policy,
+          booking_policy: propertyFacts.booking_policy
+        }
+      }, 201);
+    }
+
+    if (request.method === "POST" && /^\/api\/office\/marketing\/posts\/\d+\/reject$/.test(path)) {
+      const postId = Number(path.split("/")[5]);
+      await ensureMarketingPostsTable(env);
+      const post = await env.DB.prepare("SELECT * FROM marketing_posts WHERE id = ?").bind(postId).first();
+      if (!post) return json({ error: "Post draft not found." }, 404);
+      if (post.status !== "pending_approval") return json({ error: "Only pending drafts can be marked not approved." }, 409);
+      await env.DB.prepare("UPDATE marketing_posts SET status = 'not_approved' WHERE id = ?").bind(postId).run();
+      await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Facebook post not approved", "Owner marked draft #" + postId + " as not approved.").run();
+      return json({ ok: true, status: "not_approved", post_id: postId }, 200);
+    }
+
+    if (request.method === "POST" && /^\/api\/office\/marketing\/posts\/\d+\/publish$/.test(path)) {
+      const postId = Number(path.split("/")[5]);
+      await ensureMarketingPostsTable(env);
+      const post = await env.DB.prepare("SELECT * FROM marketing_posts WHERE id = ?").bind(postId).first();
+      if (!post) return json({ error: "Post draft not found." }, 404);
+      if (post.status !== "pending_approval") return json({ error: "Only pending drafts can be approved and published." }, 409);
+      if (!env.PAGE_ACCESS_TOKEN) return json({ error: "PAGE_ACCESS_TOKEN secret is missing." }, 503);
+      const hasGraphic = Boolean(post.image_data);
+      const graphUrl = "https://graph.facebook.com/" + GRAPH_API_VERSION + "/me/" + (post.image_url || hasGraphic ? "photos" : "feed");
+      let response;
+      if (hasGraphic && !post.image_url) {
+        const binary = atob(post.image_data);
+        const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+        const form = new FormData();
+        form.set("caption", post.caption);
+        form.set("source", new Blob([bytes], { type: post.image_mime || "image/jpeg" }), "pahingahan-amenities.jpg");
+        form.set("access_token", env.PAGE_ACCESS_TOKEN);
+        response = await fetch(graphUrl, { method: "POST", body: form });
+      } else {
+        const params = new URLSearchParams();
+        params.set(post.image_url ? "caption" : "message", post.caption);
+        if (post.image_url) params.set("url", post.image_url);
+        params.set("access_token", env.PAGE_ACCESS_TOKEN);
+        response = await fetch(graphUrl, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: params.toString() });
+      }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.error) {
+        const detail = result.error && result.error.message ? result.error.message : "Meta Graph API publishing failed. Check Page publishing permissions and token.";
+        await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Facebook publish failed", "Draft #" + postId + ": " + detail.slice(0, 300)).run();
+        return json({ error: detail, meta_error: result.error || null }, 502);
+      }
+      const facebookPostId = String(result.post_id || result.id || "");
+      await env.DB.prepare("UPDATE marketing_posts SET status = 'published', facebook_post_id = ?, published_at = CURRENT_TIMESTAMP WHERE id = ?").bind(facebookPostId, postId).run();
+      await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Facebook post published", "Owner approved draft #" + postId + ". Facebook post ID: " + facebookPostId).run();
+      return json({ ok: true, status: "published", post_id: postId, facebook_post_id: facebookPostId }, 200);
+    }
+
+    if (request.method === "GET" && path === "/api/office") {
+      await ensureBookingInquiriesTable(env);
+      await ensureMarketingPostsTable(env);
+      const results = await Promise.all([
+        env.DB.prepare("SELECT * FROM tasks ORDER BY id DESC LIMIT 100").all(),
+        env.DB.prepare("SELECT * FROM leads ORDER BY id DESC LIMIT 100").all(),
+        env.DB.prepare("SELECT * FROM activity_logs ORDER BY id DESC LIMIT 100").all(),
+        env.DB.prepare("SELECT * FROM agent_memory ORDER BY id DESC LIMIT 100").all(),
+        env.DB.prepare("SELECT * FROM booking_inquiries ORDER BY id DESC LIMIT 100").all()
+      ]);
+      return json({
+        ok: true,
+        tasks: results[0].results || [],
+        leads: results[1].results || [],
+        logs: results[2].results || [],
+        memories: results[3].results || [],
+        booking_inquiries: results[4].results || []
+      });
+    }
+
+    if (request.method === "POST" && path === "/api/office/manager/delegate") {
+      const body = await request.json();
+      const instruction = String(body.instruction || "").trim().slice(0, 2000);
+      if (!instruction) return json({ error: "Instruction is required." }, 400);
+      if (!env.AI || typeof env.AI.run !== "function") {
+        return json({ error: "Workers AI binding AI is not configured on this Worker." }, 503);
+      }
+
+      const allowedAgents = [
+        "Customer Relations",
         "Client Hunting",
         "Marketing Department",
         "Creative & Editing",
