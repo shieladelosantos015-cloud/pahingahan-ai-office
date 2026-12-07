@@ -521,7 +521,7 @@ async function createMessengerTeamHandoff(env, senderId, messageText, aiReply) {
     customerMessage,
     "AI reply sent/attempted: " + String(aiReply || "").slice(0, 700),
     "Action: Review the conversation, answer follow-up questions, collect preferred property/date/guest count as needed, and coordinate with Booking & Scheduling. Never promise availability or confirm a reservation without owner verification. Owner personally provides payment details, verifies payment, and gives final confirmation."
-  ].join("\\n");
+  ].join("\n");
 
   if (existing && existing.task_id && existing.status && !["completed", "blocked"].includes(existing.status)) {
     await env.DB.prepare(
@@ -541,7 +541,7 @@ async function createMessengerTeamHandoff(env, senderId, messageText, aiReply) {
     "Latest customer message: " + customerMessage,
     "AI reply sent/attempted: " + String(aiReply || "").slice(0, 700),
     "Messaging Team: Review and continue the conversation. Ask for preferred property, date, and number of guests when relevant. Do not claim availability or confirm a booking without owner verification. Owner personally provides payment details, verifies payment, and gives final confirmation."
-  ].join("\\n");
+  ].join("\n");
 
   const task = await env.DB.prepare(
     "INSERT INTO tasks (title, description, assigned_agent, status, priority) VALUES (?, ?, 'Messaging Team', 'pending', 'high')"
