@@ -583,8 +583,8 @@ function createMiaAmenitiesGraphic(data){
  const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1350;const ctx=canvas.getContext("2d");
  const bg=ctx.createLinearGradient(0,0,1080,1350);bg.addColorStop(0,"#102d26");bg.addColorStop(.58,"#234b3d");bg.addColorStop(1,"#0d211d");ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1350);
  ctx.fillStyle="rgba(221,190,119,.10)";ctx.beginPath();ctx.arc(900,190,250,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="#345f4d";ctx.beginPath();ctx.moveTo(0,440);ctx.lineTo(240,220);ctx.lineTo(430,430);ctx.lineTo(680,170);ctx.lineTo(1080,490);ctx.lineTo(1080,650);ctx.lineTo(0,650);ctx.closePath();ctx.fill();
- ctx.fillStyle="#1b3d32";ctx.beginPath();ctx.moveTo(0,520);ctx.lineTo(270,360);ctx.lineTo(500,560);ctx.lineTo(780,330);ctx.lineTo(1080,560);ctx.lineTo(1080,720);ctx.lineTo(0,720);ctx.closePath();ctx.fill();
+ ctx.fillStyle="rgba(230,201,135,.10)";ctx.beginPath();ctx.ellipse(170,520,260,120,-.25,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="rgba(255,250,240,.07)";ctx.beginPath();ctx.ellipse(860,620,340,170,.2,0,Math.PI*2);ctx.fill();
  ctx.fillStyle="#e6c987";ctx.font="bold 32px Arial";ctx.fillText("PAHINGAHAN STAYCATION",72,92);
  ctx.fillStyle="#fffaf0";ctx.font="bold 64px Arial";wrapCanvasText(ctx,data.property_name,72,190,900,76,2);
  ctx.fillStyle="#e6c987";ctx.font="bold 26px Arial";ctx.fillText("AMENITY HIGHLIGHTS",72,350);
@@ -601,7 +601,17 @@ function createMiaAmenitiesGraphic(data){
  ctx.fillStyle="#e6c987";ctx.font="bold 32px Arial";ctx.fillText("MESSAGE US TO INQUIRE",72,1300);
  return canvas.toDataURL("image/jpeg",.84);
 }
-const miaImageUrls=new Map();
+const miaImageUrls=new Map(),miaImageGenerating=new Set();
+async function ensureMiaPostGraphic(post){
+ if(!post.graphic_data||post.has_generated_image||post.status!=="pending_approval"||miaImageGenerating.has(post.id))return;
+ miaImageGenerating.add(post.id);
+ try{
+  const image_data=createMiaAmenitiesGraphic(post.graphic_data);
+  await api("/api/office/marketing/posts/"+post.id+"/image","POST",{image_data});
+  const updated=await api("/api/office/marketing/posts");renderMiaPosts(updated.posts||[]);
+ }catch(error){$("miaPostStatus").textContent="Could not prepare the graphic for POST #"+post.id+": "+error.message}
+ finally{miaImageGenerating.delete(post.id)}
+}
 async function loadMiaPostImage(id,img){
  try{const key=connectedKey||keyInput.value.trim(),headers=new Headers();headers.set("X-Office-Key",toBase64Utf8(String(key||"")));
   const res=await fetch(API+"/api/office/marketing/posts/"+id+"/image",{headers});if(!res.ok)throw new Error("Image unavailable");
@@ -645,6 +655,7 @@ function renderMiaPosts(posts){
  const box=$("miaPostList");if(!box)return;
  box.innerHTML=posts.length?posts.map(p=>'<div class="taskRow"><b>POST #'+p.id+' · '+escapeHtml(p.status.replace(/_/g," ").toUpperCase())+'</b><p style="white-space:pre-wrap">'+escapeHtml(p.caption)+'</p>'+(p.has_generated_image?'<img data-mia-post-image="'+p.id+'" alt="Generated amenities graphic" style="display:block;width:100%;max-width:420px;height:auto;border-radius:12px;margin:10px 0;background:#17372c">':'')+(p.image_url?'<p><a href="'+escapeHtml(p.image_url)+'" target="_blank" rel="noopener">VIEW IMAGE ↗</a></p>':'')+(p.status==="pending_approval"?'<div class="huntActions"><button class="gold" data-publish-mia="'+p.id+'">APPROVE & PUBLISH</button><button data-reject-mia="'+p.id+'">NOT APPROVED</button></div>':'')+(p.facebook_post_id?'<small>Facebook ID: '+escapeHtml(p.facebook_post_id)+'</small>':'')+'</div>').join(""):'<p>No post drafts yet.</p>';
  box.querySelectorAll("img[data-mia-post-image]").forEach(img=>loadMiaPostImage(Number(img.dataset.miaPostImage),img));
+ posts.forEach(post=>ensureMiaPostGraphic(post));
 }
 $("miaGeneratePost").onclick=async()=>{
  const brief=$("miaPostBrief").value.trim(),image_url=$("miaPostImage").value.trim(),statusBox=$("miaPostStatus");
