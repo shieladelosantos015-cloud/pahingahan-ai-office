@@ -1270,11 +1270,44 @@ async function handleOfficeApi(request, env) {
       return json({ ok: true, posts: posts.results || [] });
     }
 
+
+function resolveMarketingPostProperty(brief) {
+  const value = String(brief || "").toLowerCase();
+  const matches = [];
+  if (value.includes("cabin 1") || value.includes("cabin1")) matches.push("cabin1");
+  if (value.includes("cabin 2") || value.includes("cabin2") || value.includes("cabin gold")) matches.push("cabin2");
+  if (value.includes("property 1") || value.includes("property1") || value.includes("blue lagoon") || value.includes("bohol views")) matches.push("property1");
+  return matches.length === 1 ? matches[0] : null;
+}
+function getMarketingPostFacts(propertyKey) {
+  const property = PAHINGAHAN_PROPERTIES[propertyKey];
+  if (!property) return null;
+  return {
+    property_name: property.name,
+    price: property.priceLabel,
+    maximum_capacity: property.maxGuests,
+    base_guest_count: property.baseGuests || null,
+    additional_guest_rate: property.extraGuestRate ? "₱" + property.extraGuestRate + " per additional guest" : null,
+    location: property.location || "Tanay, Rizal only; exact address not provided",
+    confirmed_amenities: property.key === "property1"
+      ? property.amenities.filter(item => !["free breakfast", "special setup and complimentary freebies"].includes(item))
+      : property.amenities,
+    owner_notes: property.key === "property1"
+      ? property.notes.filter(item => !/pet-friendly/i.test(item))
+      : property.notes,
+    children_policy: property.key === "cabin1" ? "Children aged 3 and below are free." : null,
+    booking_policy: "50% downpayment to reserve or full payment accepted. Owner personally provides payment details, verifies payment, and gives final booking confirmation."
+  };
+}
     if (request.method === "POST" && path === "/api/office/marketing/posts/generate") {
       const body = await request.json();
       const brief = String(body.brief || "").trim().slice(0, 1200);
       const imageUrl = String(body.image_url || "").trim().slice(0, 1500);
       if (!brief) return json({ error: "Ilagay muna kung tungkol saan ang post." }, 400);
+      const propertyKey = resolveMarketingPostProperty(brief);
+      if (!propertyKey) return json({ error: "Pumili ng ISANG property: Cabin 1, Cabin 2, o Property 1 (Blue Lagoon). Gumagawa si Mia ng magkakahiwalay na post; huwag pagsamahin ang cabins." }, 400);
+      const propertyFacts = getMarketingPostFacts(propertyKey);
+      if (!propertyFacts) return json({ error: "Hindi ma-load ang verified details ng napiling property." }, 500);
       if (imageUrl) {
         try { const parsed = new URL(imageUrl); if (parsed.protocol !== "https:") throw new Error("HTTPS required"); }
         catch { return json({ error: "Image link must be a valid public HTTPS URL." }, 400); }
@@ -1283,8 +1316,8 @@ async function handleOfficeApi(request, env) {
       await ensureMarketingPostsTable(env);
       const aiResult = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
         messages: [
-          { role: "system", content: "You are Mia, Marketing Manager and senior social-media copywriter for Pahingahan Staycation. Create polished, persuasive, natural Filipino/Taglish Facebook Page captions (use English only when the brief requests it). Sound like a warm, professional Filipino hospitality brand, never robotic. Structure each caption with: (1) a strong but truthful opening hook, (2) the real guest benefit and the exact property experience supported by the brief, (3) scannable property details when supplied, especially exact price, guest capacity, additional-guest rate, and location, (4) a clear soft call-to-action asking readers to message the Page with their preferred date and guest count, and (5) 3-5 relevant hashtags. Use short, readable paragraphs and tasteful emojis; avoid exaggerated claims, awkward phrasing, repetition, excessive hashtags, and fake urgency. STRICT FACT CHECK: use only facts explicitly present in the owner brief or verified property catalog; never invent or assume amenities, views, activities (including hiking), facilities, inclusions, freebies, discounts, exact address, check-in/out times, availability, or booking terms. Do not transfer details between properties. If a detail is not supplied or is marked unverified, omit it rather than guessing. Do not promise a reservation or available date. When the shared booking policy is included in the brief, state that a 50% downpayment reserves the booking or full payment is accepted, and that the owner provides payment details and confirms after payment verification. If price or important details are missing, do not fabricate them; write a useful caption using confirmed details only. Return only the ready-to-post caption." },
-          { role: "user", content: "Create a Facebook post draft from this owner brief: " + brief }
+          { role: "system", content: "You are Mia, Marketing Manager and senior social-media copywriter for Pahingahan Staycation. Write one polished, persuasive, NATURAL TAGLISH Facebook Page caption. Use conversational Filipino with familiar English marketing words; never use deep, awkward, poetic, or machine-translated Filipino. Use a warm, professional Filipino hospitality voice, short readable paragraphs, tasteful emojis, a truthful hook, scannable details, a clear CTA asking for preferred date and guest count, and 3-5 relevant hashtags. SINGLE-PROPERTY RULE: promote ONLY the one selected property in the supplied facts. Never combine, compare, list, or mention another cabin/property. Never transfer rates, capacity, amenities, address, schedules, or policies between properties. FACT LOCK: preserve the supplied price, maximum capacity, additional-guest rate, and location exactly in meaning; never change numbers or invent a guest range. If only Tanay, Rizal is supplied, do not invent a street address. Never output placeholders such as [Location] or [Town/Province]. Use only supplied confirmed amenities and notes. Never invent activities, views, facilities, inclusions, freebies, discounts, availability, check-in/out times, or booking terms. Include the 50% downpayment or full-payment option and explain that the owner provides payment details and confirms only after payment verification. Never claim a date is available or a booking is confirmed. Return only the ready-to-post caption." },
+          { role: "user", content: "Create one promotional post for ONLY the selected property. Owner brief: " + brief + "\n\nVERIFIED FACTS FOR THIS PROPERTY ONLY: " + JSON.stringify(propertyFacts) }
         ],
         max_tokens: 450,
         temperature: 0.55
@@ -1302,7 +1335,16 @@ async function handleOfficeApi(request, env) {
       }
       const caption = readText(aiResult);
       if (!caption) return json({ error: "Mia did not return a readable caption." }, 502);
-      const saved = await env.DB.prepare("INSERT INTO marketing_posts (brief, caption, image_url, status) VALUES (?, ?, ?, 'pending_approval')").bind(brief, caption.slice(0, 5000), imageUrl || null).run();
+      const otherNames = Object.entries(PAHINGAHAN_PROPERTIES)
+        .filter(([key]) => key !== propertyKey)
+        .flatMap(([key, item]) => [item.name, key === "cabin2" ? "Cabin Gold" : key === "property1" ? "Blue Lagoon" : "Cabin 1"])
+        .filter(name => name && caption.toLowerCase().includes(name.toLowerCase()));
+      const hasPlaceholder = /\\[(location|town\\/province|address|insert[^\\]]*)\\]/i.test(caption);
+      const wrongCabinOneCapacity = propertyKey === "cabin1" && /\\b4\\s*[-–to]+\\s*6\\s*(people|guests|pax)\\b/i.test(caption);
+      if (otherNames.length || hasPlaceholder || wrongCabinOneCapacity) {
+        return json({ error: "Hindi pumasa sa property fact-check ang caption. Walang draft na na-save. Subukan ulit o gawing mas malinaw ang instruction." }, 502);
+      }
+      const saved = await env.DB.prepare("INSERT INTO marketing_posts (brief, caption, image_url, status) VALUES (?, ?, ?, 'pending_approval')").bind(brief + " | PROPERTY: " + propertyKey, caption.slice(0, 5000), imageUrl || null).run();
       const id = saved.meta && saved.meta.last_row_id;
       await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Facebook post draft created", "Draft #" + id + " is waiting for owner approval.").run();
       return json({ ok: true, post: await env.DB.prepare("SELECT * FROM marketing_posts WHERE id = ?").bind(id).first() }, 201);
