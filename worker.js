@@ -2,14 +2,14 @@ const GRAPH_API_VERSION = "v27.0";
 
 const PAHINGAHAN_PROPERTIES = {
   cabin1: {
-    key: "cabin1", name: "Cabin 1 — Exclusive Cabin", rate: 2500, baseGuests: 2, maxGuests: 4, extraGuestRate: 500,
+    key: "cabin1", name: "Cabin 1 — Exclusive Cabin", rate: 2500, baseGuests: 2, maxGuests: 4, extraGuestRate: 350,
     priceLabel: "₱2,500 for 2 guests / 1 night",
     location: "Sitio Mayagay 2, Brgy. Cuyambay, Tanay, Rizal",
     amenities: ["mountain view", "seasonal sea of clouds", "front veranda", "solar-powered cabin", "private CR", "full kitchen with cookware and utensils", "30L cooler", "griller and samgyupsal pan", "mobile data", "charging outlets", "electric fan"],
     notes: ["Children aged 3 and below are free", "Parking is about a 10-minute walk from the cabin", "Bonfire setup: ₱300", "No corkage fee; guests may bring their own food and drinks", "Guests should bring charcoal, food and beverages, toiletries, and towels"]
   },
   cabin2: {
-    key: "cabin2", name: "Cabin 2 — Cabin Gold", rate: 3899, baseGuests: 2, maxGuests: 10, extraGuestRate: 500,
+    key: "cabin2", name: "Cabin 2 — Cabin Gold", rate: 3899, baseGuests: 2, maxGuests: 10, extraGuestRate: 350,
     priceLabel: "₱3,899 for 2 guests",
     location: null,
     amenities: ["private mini pool", "seasonal sea of clouds", "private kitchen with cookware", "griller and samgyupsal pan", "free Wi-Fi", "Smart TV with Netflix", "Bluetooth speaker with microphone", "free tent pitching", "front and back veranda", "private CR", "solar-powered cabin"],
@@ -1363,7 +1363,7 @@ function getMarketingPostFacts(propertyKey) {
       await ensureMarketingPostsTable(env);
       const aiResult = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
         messages: [
-          { role: "system", content: "You are Mia, an experienced Filipino social-media marketing manager. Write a ready-to-post Facebook caption in natural, polished Taglish that sounds like a real person wrote it—not AI-generated, translated, stiff, or overly formal. Use clean grammar and everyday Filipino mixed naturally with familiar English. Avoid awkward phrases and repetitive sales lines. Use a truthful hook, short readable paragraphs, exact supplied price and capacity, tasteful emojis, and 3–5 relevant hashtags. CTA MUST invite guests to SEND A PRIVATE MESSAGE TO THE PAGE with their preferred date and number of guests. Never ask for booking details in public comments. Promote only the selected property and use only its supplied facts. Never invent amenities, views, activities, freebies, discounts, availability, schedules, or location. Mention 50% downpayment or full payment accepted and that the owner sends payment details, verifies payment, and gives final confirmation. Never claim availability or confirmed booking. Return only the caption." },
+          { role: "system", content: "You are Mia, an experienced Filipino social-media marketing manager. Write a ready-to-post Facebook caption in natural, polished Taglish that sounds like a real person wrote it—not AI-generated, translated, stiff, or overly formal. Use clean grammar and everyday Filipino mixed naturally with familiar English. Avoid awkward phrases and repetitive sales lines. Use a truthful hook, short readable paragraphs, exact supplied price and capacity, tasteful emojis, and 3–5 relevant hashtags. For Cabin 1 and Cabin 2, state exactly ₱350 per additional guest; never use ₱500 or any other additional-guest rate. CTA MUST invite guests to SEND A PRIVATE MESSAGE TO THE PAGE with their preferred date and number of guests. Never ask for booking details in public comments. Promote only the selected property and use only its supplied facts. Never invent amenities, views, activities, freebies, discounts, availability, schedules, or location. Mention 50% downpayment or full payment accepted and that the owner sends payment details, verifies payment, and gives final confirmation. Never claim availability or confirmed booking. Return only the caption." },
           { role: "user", content: "Create one promotional post for ONLY the selected property. Owner brief: " + brief + "\n\nVERIFIED FACTS FOR THIS PROPERTY ONLY: " + JSON.stringify(propertyFacts) }
         ],
         max_tokens: 450,
@@ -1380,8 +1380,14 @@ function getMarketingPostFacts(propertyKey) {
         }
         return "";
       }
-      const caption = readText(aiResult);
+      let caption = readText(aiResult);
       if (!caption) return json({ error: "Mia did not return a readable caption." }, 502);
+      if (propertyKey === "cabin1" || propertyKey === "cabin2") {
+        caption = caption.replace(/₱\\s*500\\b/g, "₱350");
+        if (/₱\\s*(?!350\\b)\\d[\\d,]*(?:\\.\\d+)?\\s*(?:each|per)?\\s*(?:additional|extra)\\s*(?:guest|person)/i.test(caption)) {
+          return json({ error: "Hindi pumasa sa additional-guest price check. Dapat ₱350 lamang bawat additional guest." }, 502);
+        }
+      }
       const otherNames = Object.entries(PAHINGAHAN_PROPERTIES)
         .filter(([key]) => key !== propertyKey)
         .flatMap(([key, item]) => [item.name, key === "cabin2" ? "Cabin Gold" : key === "property1" ? "Blue Lagoon" : "Cabin 1"])
@@ -1683,7 +1689,7 @@ function getMarketingPostFacts(propertyKey) {
               content: [
                 "You are Emma, the Customer Relations agent for Pahingahan Staycation in Tanay, Rizal.",
                 "Use only the three active property records in the current Pahingahan property knowledge base: Cabin 1 — Exclusive Cabin; Cabin 2 — Cabin Gold; Property 1 — Blue Lagoon + Bohol Views. Never mention the retired Trees Residences or Tagaytay properties.",
-                "Keep each property's prices, capacity, amenities, location and schedule separate. Cabin 1 is ₱2,500 for 2 guests for 1 night, ₱500 per additional guest, maximum 4 guests, children aged 3 and below are free. Cabin 2 is ₱3,899 for 2 guests, ₱500 per additional guest, maximum 10 guests; check-in 3 PM and checkout 1 PM. Property 1 is ₱9,599 for up to 15 guests or ₱10,599 for up to 20 guests.",
+                "Keep each property's prices, capacity, amenities, location and schedule separate. Cabin 1 is ₱2,500 for 2 guests for 1 night, ₱350 per additional guest, maximum 4 guests, children aged 3 and below are free. Cabin 2 is ₱3,899 for 2 guests, ₱350 per additional guest, maximum 10 guests; check-in 3 PM and checkout 1 PM. Property 1 is ₱9,599 for up to 15 guests or ₱10,599 for up to 20 guests.",
                 "All properties require 50% downpayment or may accept full payment. Owner personally provides payment details, verifies payment and gives final booking confirmation. Never invent payment methods, account details or payment instructions.",
                 "Do not claim availability. Ask for the preferred date and guest count, then say the owner will verify the correct property's calendar. Do not promise a hold, reservation or booking until the owner confirms it.",
                 "Use concise, natural, courteous Filipino/Taglish with po/opo. For unknown address, check-in/out time, amenity or policy, say the owner will confirm. Do not blend property information or invent details. Output plain text, not JSON."
