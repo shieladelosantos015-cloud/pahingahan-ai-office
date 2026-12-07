@@ -1,5 +1,39 @@
 const GRAPH_API_VERSION = "v27.0";
 
+const PAHINGAHAN_PROPERTIES = {
+  cabin1: {
+    key: "cabin1", name: "Cabin 1 — Exclusive Cabin", rate: 2500, baseGuests: 2, maxGuests: 4, extraGuestRate: 500,
+    priceLabel: "₱2,500 for 2 guests / 1 night",
+    location: "Sitio Mayagay 2, Brgy. Cuyambay, Tanay, Rizal",
+    amenities: ["mountain view", "seasonal sea of clouds", "front veranda", "solar-powered cabin", "private CR", "full kitchen with cookware and utensils", "30L cooler", "griller and samgyupsal pan", "mobile data", "charging outlets", "electric fan"],
+    notes: ["Children aged 3 and below are free", "Parking is about a 10-minute walk from the cabin", "Bonfire setup: ₱300", "No corkage fee; guests may bring their own food and drinks", "Guests should bring charcoal, food and beverages, toiletries, and towels"]
+  },
+  cabin2: {
+    key: "cabin2", name: "Cabin 2 — Cabin Gold", rate: 3899, baseGuests: 2, maxGuests: 10, extraGuestRate: 500,
+    priceLabel: "₱3,899 for 2 guests",
+    location: null,
+    amenities: ["private mini pool", "seasonal sea of clouds", "private kitchen with cookware", "griller and samgyupsal pan", "free Wi-Fi", "Smart TV with Netflix", "Bluetooth speaker with microphone", "free tent pitching", "front and back veranda", "private CR", "solar-powered cabin"],
+    notes: ["Check-in: 3:00 PM", "Check-out: 1:00 PM", "Cooking use: ₱100", "Bonfire setup: ₱250", "Guests may bring their own food and drinks"]
+  },
+  property1: {
+    key: "property1", name: "Property 1 — Blue Lagoon + Bohol Views", rate15: 9599, rate20: 10599, maxGuests: 20,
+    priceLabel: "₱9,599 for up to 15 guests or ₱10,599 for up to 20 guests",
+    location: null,
+    amenities: ["private dipping pool", "nature and Bohol-inspired views", "comfortable bedrooms", "air-conditioned rooms", "private bathroom with shower", "kitchen and cooking essentials", "refrigerator", "TV and entertainment area", "Wi-Fi", "dining area", "outdoor grilling / BBQ area", "spacious outdoor relaxation area", "basic toiletries and bath essentials", "free breakfast", "special setup and complimentary freebies"],
+    notes: ["Pet-friendly accommodation is advertised; confirm pet arrangements with the owner before booking"]
+  }
+};
+
+function getPropertyPublicInfo(propertyKey) {
+  const p = PAHINGAHAN_PROPERTIES[propertyKey];
+  if (!p) return null;
+  return {
+    key: p.key, name: p.name, priceLabel: p.priceLabel, maxGuests: p.maxGuests,
+    location: p.location, amenities: p.amenities, notes: p.notes,
+    bookingPolicy: "50% downpayment or full payment accepted. Owner personally provides payment details, verifies payment, and gives final booking confirmation."
+  };
+}
+
 const HANDOFF =
   "Para po sa payment or downpayment, please wait lang po muna sandali. Ako po ang magbibigay sa inyo ng payment details kung saan ninyo puwedeng i-send ang downpayment. Thank you po! 😊";
 
@@ -153,7 +187,7 @@ async function runDailyMarketingRoutine(env) {
       messages: [
         {
           role: "system",
-          content: "You are Mia, Marketing Manager of Pahingahan Staycation. Create a concise daily organic-growth operations report in natural Filipino/Taglish. Prioritize relevant Facebook Groups and ethical follow-to-follow discovery. Use only the database summaries supplied. Use the supplied prospect-search summary if present, but clearly say results are public-web discoveries and need owner review. Never claim to have contacted anyone, verified private group content, or checked follower counts. If no prospects are supplied, say no public prospects were saved today. Never invent group names, page names, URLs, follower counts, engagement metrics, or campaign results. No scraping, auto-joining, auto-following, mass messaging, fake followers, or spam. Include: (1) what the recorded data says, (2) today's practical group-research actions, (3) today's relevant-page/follow-to-follow actions, (4) one measurable KPI, and (5) a clear note of what requires owner review. Keep it actionable and under 300 words."
+          content: "You are Mia, Marketing Manager of Pahingahan Staycation. Create a concise daily organic-growth operations report in natural Filipino/Taglish. Prioritize Tanay, Rizal staycation cabins, private pool villas, and family getaway audiences plus ethical follow-to-follow discovery. Use only the database summaries supplied. Use the supplied prospect-search summary if present, but clearly say results are public-web discoveries and need owner review. Never claim to have contacted anyone, verified private group content, or checked follower counts. If no prospects are supplied, say no public prospects were saved today. Never invent group names, page names, URLs, follower counts, engagement metrics, or campaign results. No scraping, auto-joining, auto-following, mass messaging, fake followers, or spam. Include: (1) what the recorded data says, (2) today's practical group-research actions, (3) today's relevant-page/follow-to-follow actions, (4) one measurable KPI, and (5) a clear note of what requires owner review. Keep it actionable and under 300 words."
         },
         {
           role: "user",
@@ -222,14 +256,14 @@ async function runMiaProspectSearch(env) {
     const existing = await env.DB.prepare("SELECT query_count FROM marketing_search_runs WHERE search_date = ?").bind(day).first();
     let used = Number(existing && existing.query_count) || 0;
     if (used >= 2) return;
-    const fairviewPriorityQuery = "site:facebook.com/groups Fairview Quezon City staycation transient condo short stay accommodation";
+    const tanayPriorityQuery = "site:facebook.com/groups Tanay Rizal staycation cabin private pool villa family getaway";
     const rotatingQueries = [
-      "site:facebook.com/groups Quezon City staycation travel accommodation short stay",
-      "site:facebook.com/groups Tagaytay staycation accommodation travel Philippines",
-      "site:facebook.com Tagaytay looking for staycation accommodation short getaway Philippines"
+      "site:facebook.com/groups Tanay Rizal cabin staycation mountain view sea of clouds",
+      "site:facebook.com/groups Tanay Rizal private pool villa family staycation",
+      "site:facebook.com Tanay Rizal family getaway cabin staycation booking"
     ];
     const dayNumber = Math.floor(new Date(day + "T00:00:00+08:00").getTime() / 86400000);
-    const selected = [fairviewPriorityQuery, rotatingQueries[dayNumber % rotatingQueries.length]];
+    const selected = [tanayPriorityQuery, rotatingQueries[dayNumber % rotatingQueries.length]];
     await env.DB.prepare("INSERT INTO marketing_search_runs (search_date, query_count, credits_used, status) VALUES (?, 0, 0, 'running') ON CONFLICT(search_date) DO NOTHING").bind(day).run();
     for (const query of selected) {
       const reservation = await env.DB.prepare("UPDATE marketing_search_runs SET query_count = query_count + 1, status = 'running', updated_at = CURRENT_TIMESTAMP WHERE search_date = ? AND query_count < 2").bind(day).run();
@@ -269,7 +303,7 @@ async function runMiaProspectSearch(env) {
         console.error("Mia Tavily search failed:", error && error.message);
       }
     }
-    await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Daily public prospect search", "Mia attempted up to 2 basic public-web searches for Fairview/Quezon City and Tagaytay. Only publicly indexed Facebook URLs are saved; all results require owner review.").run();
+    await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Daily public prospect search", "Mia attempted up to 2 basic public-web searches focused on Tanay, Rizal staycation cabins and family villas. Only publicly indexed Facebook URLs are saved; all results require owner review.").run();
   } catch (error) {
     console.error("Mia prospect search routine failed:", error && error.message);
   }
@@ -715,57 +749,66 @@ async function buildMessengerReply(message, env, senderId) {
 
 function detectStaycationProperty(message) {
   const s = String(message || "").toLowerCase();
-  if (/(the trees|trees residences|trees fairview|fairview)/.test(s)) return "fairview";
-  if (/(pahingahan tagaytay|tagaytay)/.test(s)) return "tagaytay";
+  if (/\b(cabin\s*1|cabin one|exclusive cabin)\b/.test(s)) return "cabin1";
+  if (/\b(cabin\s*2|cabin two|cabin gold)\b/.test(s)) return "cabin2";
+  if (/\b(property\s*1|blue lagoon|bohol views?)\b/.test(s)) return "property1";
   return null;
 }
 
 async function getSelectedStaycationProperty(env, senderId, message) {
   const detected = detectStaycationProperty(message);
-  if (!env.DB || !senderId) return detected || "tagaytay";
+  if (!env.DB || !senderId) return detected;
   try {
     if (detected) {
       await env.DB.prepare("INSERT INTO messenger_property_preferences (sender_id, property_key, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(sender_id) DO UPDATE SET property_key = excluded.property_key, updated_at = CURRENT_TIMESTAMP").bind(senderId, detected).run();
       return detected;
     }
     const saved = await env.DB.prepare("SELECT property_key FROM messenger_property_preferences WHERE sender_id = ?").bind(senderId).first();
-    return saved && saved.property_key === "fairview" ? "fairview" : "tagaytay";
+    return saved && PAHINGAHAN_PROPERTIES[saved.property_key] ? saved.property_key : null;
   } catch (error) {
     console.error("Messenger property preference error:", error && error.message);
-    return detected || "tagaytay";
+    return detected;
   }
 }
 
-function buildFairviewFaqReply(message) {
-  const s = String(message || "").toLowerCase().trim();
-  const rate = "₱1,299 po for 2 guests for a 22-hour stay. Required po ang 50% downpayment na ₱649.50, at ang remaining balance ay ₱649.50. Check-in ay 2:00 PM at check-out ay 12:00 noon kinabukasan.";
-  const amenities = "Ang The Trees Fairview po ay 2 bedrooms at 1 bathroom. Amenities include 35 Mbps unlimited Wi-Fi, Netflix, air-conditioned unit, Android TV, home theater, two-door refrigerator, shower heater, microwave, complete kitchen utensils, Samgyup griller, Nintendo Wii with games, at board/card games. 😊";
-  if (hasAny(s, ["available", "availability", "bakante", "may slot", "open pa", "vacant", "free pa", "booking", "book", "reservation", "mag-reserve", "mag reserve", "pa-book", "pabook"])) {
-    return "Sure po! 😊 The Trees Fairview po ba ang preferred property ninyo? Pakibigay ang preferred date at bilang ng guests. Ipa-verify po muna namin sa owner/admin ang availability dahil hindi pa naka-connect ang sariling live calendar ng Fairview. Hindi po muna kami magko-confirm ng slot hangga't hindi verified.";
+function propertyChoiceReply() {
+  return "Hello po! Welcome to Pahingahan Staycation! 😊 Alin po ang gusto ninyong i-inquire?\n\n1️⃣ Cabin 1 — Exclusive Cabin, ₱2,500 for 2 guests\n2️⃣ Cabin 2 — Cabin Gold, ₱3,899 for 2 guests\n3️⃣ Property 1 — Blue Lagoon + Bohol Views, ₱9,599 for up to 15 guests or ₱10,599 for up to 20 guests\n\nSabihin lang po kung alin ang preferred ninyo para maibigay ko ang tamang details.";
+}
+
+function buildPropertyFaqReply(propertyKey, message) {
+  const p = PAHINGAHAN_PROPERTIES[propertyKey];
+  if (!p) return propertyChoiceReply();
+  const s = String(message || "").toLowerCase();
+  const asksPrice = hasAny(s, ["magkano", "presyo", "price", "rate", "rates", "hm", "how much", "cost", "budget"]);
+  const asksAmenities = hasAny(s, ["amenities", "facilities", "included", "inclusions", "ano ang kasama", "ano po kasama", "anong kasama", "wifi", "wi-fi", "pool", "swimming", "kitchen", "netflix", "aircon", "air-conditioned", "view", "cloud", "sea of clouds", "breakfast", "pet", "furbaby"]);
+  const asksLocation = hasAny(s, ["location", "address", "saan", "where", "directions", "parking"]);
+  const asksSchedule = hasAny(s, ["check in", "check-in", "checkin", "check out", "check-out", "checkout", "oras pasok", "oras alis", "overnight", "ilang gabi"]);
+  const asksExtra = hasAny(s, ["additional", "extra person", "extra guest", "dagdag na tao", "per head", "per person", "excess guest"]);
+  const asksBooking = hasAny(s, ["available", "availability", "bakante", "may slot", "open pa", "vacant", "free pa", "booking", "book", "reservation", "mag-reserve", "mag reserve", "pabook", "pa-book"]);
+  const asksPayment = hasAny(s, ["payment", "downpayment", "down payment", "deposit", "magbabayad", "bayad", "gcash", "bank", "receipt", "resibo", "full payment"]);
+  if (asksPayment) return "For " + p.name + ", 50% downpayment po ang required para mag-request ng reservation. Tumatanggap din po tayo ng full payment. Owner/admin po mismo ang magbibigay ng payment details at magve-verify ng payment. " + HANDOFF;
+  if (asksBooking) return "Sure po! 😊 " + p.name + " po ba ang preferred ninyo? Pakibigay ang target check-in date at bilang ng guests. Ipapasuri po muna namin sa owner ang availability ng mismong property. Hindi po ako magbibigay ng availability o booking confirmation hangga't hindi verified.";
+  if (asksLocation) return p.location
+    ? "Ang " + p.name + " ay located sa " + p.location + ". 😊 Note lang po: humigit-kumulang 10-minute walk ang parking area papunta sa cabin."
+    : "Sa Tanay, Rizal po ang " + p.name + ". Para sa exact address, pin location at directions, owner/admin po ang magbibigay ng verified details bago ang booking. 😊";
+  if (asksSchedule) {
+    if (propertyKey === "cabin2") return "For Cabin 2 — Cabin Gold, check-in po ay 3:00 PM at check-out ay 1:00 PM. 😊";
+    if (propertyKey === "cabin1") return "Wala pa pong confirmed check-in at check-out time sa details na available sa akin. Ipa-confirm ko po muna ito sa owner para tama ang maibigay kong schedule. 😊";
+    return "Ipa-confirm po muna natin sa owner ang check-in at check-out schedule ng Property 1 para maibigay ang tamang details. 😊";
   }
-  if (hasAny(s, ["payment", "downpayment", "down payment", "deposit", "magbabayad", "bayad", "gcash", "bank", "receipt", "resibo"])) {
-    return "For The Trees Fairview po, required ang 50% downpayment na ₱649.50 mula sa ₱1,299 rate. Ang remaining balance ay ₱649.50. Owner/admin po mismo ang magbibigay ng payment instructions. Hindi pa confirmed ang booking hangga't hindi verified ang payment at naibigay ang final confirmation. 😊";
+  if (asksExtra) {
+    if (propertyKey === "property1") return "May package po ang Property 1 na ₱9,599 for up to 15 guests o ₱10,599 for up to 20 guests. Wala pa pong confirmed separate rate para sa lampas 20 guests.";
+    return "₱500 po bawat additional guest para sa " + p.name + ". Maximum capacity po ay " + p.maxGuests + " guests.";
   }
-  if (hasAny(s, ["magkano", "presyo", "price", "rate", "rates", "hm", "how much", "cost", "budget"])) {
-    return "The Trees Fairview po ay ₱1,299 for 2 guests for a 22-hour stay. Required ang 50% downpayment na ₱649.50; remaining balance ay ₱649.50. Check-in ay 2:00 PM at check-out ay 12:00 noon kinabukasan. 😊";
+  if (asksPrice) {
+    if (propertyKey === "property1") return "Ang Property 1 — Blue Lagoon + Bohol Views ay ₱9,599 for up to 15 guests, o ₱10,599 for up to 20 guests. 😊";
+    return "Ang " + p.name + " ay " + p.priceLabel + ". ₱500 po bawat additional guest, hanggang " + p.maxGuests + " guests. " + (propertyKey === "cabin1" ? "Free po ang children aged 3 years old and below." : "") + " 😊";
   }
-  if (hasAny(s, ["amenities", "facilities", "included", "inclusions", "what's included", "what is included", "ano ang kasama", "ano po kasama", "anong kasama", "wifi", "wi-fi", "netflix", "aircon", "air conditioning", "refrigerator", "ref", "utensils", "wii", "griller", "samgyup", "home theater", "heater"])) return amenities;
-  if (hasAny(s, ["pool", "swimming", "kids", "bata", "children", "swimwear", "attire"])) {
-    return "Open po ang pool at kids are allowed. Pool fee: ₱150/head on regular days and ₱300/head on holidays. All ages are charged, and proper swimming attire is required. 😊";
+  if (asksAmenities) return "Ito po ang listed amenities ng " + p.name + ":\n• " + p.amenities.join("\n• ") + "\n\n" + p.notes.join("\n") + " 😊";
+  if (hasAny(s, ["hi", "hello", "good morning", "good afternoon", "good evening", "magandang umaga", "magandang hapon", "magandang gabi"]) || s.length < 18) {
+    return "Hello po! Welcome sa " + p.name + " ng Pahingahan Staycation. 😊 Maaari po kayong magtanong tungkol sa rates, amenities, location, o reservation.";
   }
-  if (hasAny(s, ["location", "address", "saan", "where"])) {
-    return "The Trees Fairview po ay nasa Trees Residences, near SM Fairview, Quezon City. Para sa exact building/unit details at directions, owner/admin po ang magbibigay ng verified information. 😊";
-  }
-  if (hasAny(s, ["check in", "check-in", "checkin", "check out", "check-out", "checkout", "ilang oras", "how many hours", "duration", "gaano katagal", "oras"])) {
-    return "22 hours po ang stay sa The Trees Fairview. Check-in ay 2:00 PM at check-out ay 12:00 noon kinabukasan. 😊";
-  }
-  if (hasAny(s, ["bedroom", "room", "bathroom", "br", "toilet", "cr"])) {
-    return "The Trees Fairview po ay may 2 bedrooms at 1 bathroom. 😊";
-  }
-  if (s.length < 25 || hasAny(s, ["hello", "hi", "good morning", "good afternoon", "good evening", "magandang araw"])) {
-    return "Hello po! Welcome sa The Trees Fairview. 😊 Ano pong maitutulong namin? Maaari po kayong magtanong tungkol sa rate, amenities, pool, o booking.";
-  }
-  return "Thank you po for your interest sa The Trees Fairview! 😊 " + rate + " " + amenities + " For booking, pakibigay po ang preferred date at number of guests para maipasa namin sa owner/admin ang availability check.";
+  return "Thank you po sa interest ninyo sa " + p.name + "! 😊 " + p.priceLabel + ". May 50% downpayment policy po tayo at puwede rin ang full payment. Ano pong details ang gusto ninyong malaman—rates, amenities, location, o booking?";
 }
 
 function isLegitimacyConcern(message) {
@@ -781,80 +824,15 @@ function isLegitimacyConcern(message) {
 }
 
 function buildLegitimacyReply(selectedProperty) {
-  const propertyName = selectedProperty === "fairview" ? "The Trees Fairview" : "Pahingahan Tagaytay";
-  return "Naiintindihan po namin ang concern ninyo. 😊 Marami na rin pong online scams kaya tama lang na mag-ingat at mag-verify muna. Ang inquiry ninyo ay tungkol sa " + propertyName + ". Maaari po muna kayong humingi sa amin ng available actual photos/videos at complete booking details para masuri ninyo. Ipa-confirm din po muna sa owner/admin ang availability at official payment instructions bago magpadala ng anumang bayad. Huwag po munang magbayad sa account o number na hindi direktang kinumpirma ng owner/admin sa page conversation. Walang pressure na mag-book agad—welcome po kayong magtanong muna. ❤️";
+  const propertyName = PAHINGAHAN_PROPERTIES[selectedProperty]?.name || "Pahingahan Staycation";
+  return "Naiintindihan po namin ang concern ninyo. 😊 Tama lang po na mag-verify muna bago mag-book. Ang inquiry ninyo ay tungkol sa " + propertyName + ". Maaari po kayong humingi ng actual photos/videos at complete booking details. Ipa-confirm muna sa owner/admin ang availability at official payment instructions bago magpadala ng bayad. Owner lamang po ang nagbibigay ng payment details at nagve-verify ng payment. Walang pressure na mag-book agad—welcome po kayong magtanong muna. ❤️";
 }
 
 async function buildMessengerReplyCore(message, env, senderId) {
-  const lowerMessage = String(message || '').toLowerCase();
   const selectedProperty = await getSelectedStaycationProperty(env, senderId, message);
   if (isLegitimacyConcern(message)) return buildLegitimacyReply(selectedProperty);
-  if (selectedProperty === "fairview") return buildFairviewFaqReply(message);
-  if (asksMonthlyAvailability(message)) {
-    try {
-      const monthInfo = requestedAvailabilityMonth(message);
-      if (!monthInfo) return "Anong buwan po ang gusto ninyong ipa-check? 😊";
-      const result = await checkMonthAvailability(env, monthInfo);
-      const monthLabel = new Intl.DateTimeFormat("en-US", { month:"long", timeZone:"UTC" }).format(new Date(Date.UTC(monthInfo.year, monthInfo.month - 1, 1)));
-      if (result.available.length) {
-        const dates = result.available.join(", ");
-        return "Upon checking our calendar, may available dates pa po tayo for " + monthLabel + " " + monthInfo.year + ": " + dates + ". 😊\n\nAng mga petsang ito ay available sa oras ng pag-check. Para ma-check ang specific date at maipagpatuloy ang booking, message lang po kayo ng napili ninyong date.";
-      }
-      return "Upon checking our Google Calendar, wala na po tayong available dates ngayong " + monthLabel + " " + monthInfo.year + ". Fully booked na po ang mga natitirang dates. 😊 Maaari po nating i-check ang ibang buwan.";
-    } catch (error) {
-      console.error("Monthly availability check failed:", error && error.message);
-      return "Pasensya na po, hindi ko ma-verify ang lahat ng dates sa calendar ngayon. Ayokong magbigay ng maling availability. Maaari po bang subukan ulit mamaya? 😊";
-    }
-  }
-  const asksCalendarImage = hasAny(lowerMessage, ['picture of calendar','photo of calendar','calendar picture','calendar photo','send calendar','show calendar','calendar image','picture ng calendar','photo ng calendar','screenshot ng calendar','calendar po','calendar','available dates','open dates','available slots','bakanteng dates']);
-  if (asksCalendarImage) {
-    try {
-      const monthInfo = requestedCalendarMonth(message);
-      const imageUrl = await buildCalendarImageUrl(env, monthInfo);
-      await sendMessengerImage(senderId, imageUrl, env);
-      const monthLabel = new Intl.DateTimeFormat('en-US', { month:'long', timeZone:'UTC' }).format(new Date(Date.UTC(monthInfo.year, monthInfo.month - 1, 1)));
-      return 'Ito po ang calendar availability natin for ' + monthLabel + ' ' + monthInfo.year + '. 🗓️ Green = available; red = fully booked. Live calendar po ang chineck ko bago ginawa ang image. Paki-message lang po ang exact date na gusto ninyo para ma-check ko ulit bago mag-proceed sa booking. 😊';
-    } catch (error) {
-      console.error('Calendar image generation failed:', error && error.message);
-      return 'Pasensya na po, hindi ko ma-generate ang calendar image ngayon dahil hindi ko ma-verify ang lahat ng dates. Maaari po bang subukan ulit mamaya, o sabihin ang exact date para ma-check ko? 😊';
-    }
-  }
-  if (!env.DB) return 'Pasensya na po, may temporary issue sa booking system. Owner/admin po muna ang mag-a-assist sa inyo. 😊';
-  const activeInquiry = await getActiveBookingInquiry(env, senderId);
-  if (activeInquiry && activeInquiry.status === 'awaiting_details') {
-    const saved = await saveBookingInquiryDetails(env, activeInquiry, parseBookingDetails(message));
-    if (saved.status === 'awaiting_owner_payment') return 'Salamat po, ' + saved.name + '! 😊 Na-note ko na ang request ninyo para sa ' + activeInquiry.requested_date + ' para sa ' + saved.guests + ' guest(s). Ang rate po ay ₱1,500 per night for 2 guests. Required po ang 50% downpayment na ₱750 para ma-secure ang slot; ang remaining 50% balance ay ₱750. May additional charge po na ₱150 bawat extra person beyond 2 guests. Alin po ang preferred ninyo? Kapag ready na po kayo, owner mismo ang magbibigay ng payment details. Hindi pa reserved ang slot hangga\'t hindi verified ang payment.';
-    const missing = []; if (!saved.name) missing.push('pangalan'); if (!saved.guests) missing.push('bilang ng guests');
-    return 'Salamat po! Pakibigay na lang po ang ' + missing.join(' at ') + ' para maipasa ko ang booking request ninyo. 😊';
-  }
-  if (activeInquiry && activeInquiry.status === 'awaiting_owner_payment') {
-    if (hasAny(message.toLowerCase(), ['payment', 'downpayment', 'down payment', 'bayad', 'gcash', 'bank', 'deposit', 'full', '750', '1500', 'ready', 'sige', 'go'])) return HANDOFF;
-    return 'Naka-note na po ang booking request ninyo para sa ' + activeInquiry.requested_date + '. Required po ang 50% downpayment na ₱750 para ma-secure ang slot; ang remaining 50% balance ay ₱750. Kapag ready na po kayo, owner mismo ang magbibigay ng payment details. 😊';
-  }
-  const s = message.toLowerCase();
-  const asksAvailability = hasAny(s, ["available", "availability", "bakante", "may slot", "open pa", "vacant", "free pa", "gusto mag book", "want to book", "mag book", "mag-book", "pa-book", "pabook", "booking"]);
-  if (!asksAvailability) return buildFaqReply(message);
-
-  const date = extractRequestedDate(message);
-  if (!date) {
-    return "Certainly po. Anong petsa ang nais ninyong ipa-check? Iva-validate ko po ang availability sa aming calendar bago tayo magpatuloy.";
-  }
-
-  try {
-    const result = await callGoogleCalendar(env, { action: "availability", date });
-    if (!result || result.success !== true) {
-      console.error("Calendar availability response:", JSON.stringify(result || {}));
-      return "Pasensya na po, hindi ko ma-verify ang availability ngayon. Ipa-check ko po muna sa owner/admin bago tayo mag-confirm. 😊";
-    }
-    if (result.available === true) {
-      await env.DB.prepare("INSERT INTO booking_inquiries (sender_id, requested_date, status) VALUES (?, ?, 'awaiting_details')").bind(senderId, date).run();
-      return "Upon checking our calendar, available po ang " + date + "! 😊 Para maipasa ko ang booking request, pakibigay po ang inyong pangalan at bilang ng guests. Ang rate po ay ₱1,500 per night for 2 guests, plus ₱150 bawat extra person beyond 2 guests. Required po ang 50% downpayment na ₱750 para ma-secure ang slot; ang remaining 50% balance ay ₱750. Hindi pa po reserved ang slot hangga't hindi verified ang payment.";
-    }
-    return "Thank you po sa inyong inquiry. Upon checking our calendar, hindi na available ang " + date + ". Maaari po kayong magbigay ng ibang preferred date upang ma-check ko ang availability nito.";
-  } catch (error) {
-    console.error("Messenger calendar availability failed:", error && error.message);
-    return "Pasensya na po, hindi ko ma-check ang calendar sa ngayon. Owner/admin po muna ang magve-verify ng availability. 😊";
-  }
+  if (!selectedProperty) return propertyChoiceReply();
+  return buildPropertyFaqReply(selectedProperty, message);
 }
 
 function buildFaqReply(message) {
@@ -1007,6 +985,9 @@ async function handleOfficeApi(request, env) {
   const path = url.pathname.replace(/\/+$/, "");
 
   try {
+    if (request.method === "GET" && path === "/api/office/properties") {
+      return json({ ok: true, properties: Object.values(PAHINGAHAN_PROPERTIES).map(p => getPropertyPublicInfo(p.key)), booking_policy: "50% downpayment or full payment; owner provides payment details, verifies payment, and confirms bookings." });
+    }
     if (request.method === "POST" && path === "/api/office/calendar/availability") {
       const body = await request.json();
       const date = String(body.date || "");
