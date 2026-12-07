@@ -275,7 +275,6 @@ async function runMiaProspectSearch(env) {
       { name: "Approved Tanay/Rizal Group 14", url: "https://www.facebook.com/share/g/1LygB3tiBy/" },
       { name: "Approved Tanay/Rizal Group 15", url: "https://www.facebook.com/share/g/1AThxNXMj8/" }
     ];
-    const approvedGroupTokens = approvedTanayGroupLinks.map(group => group.url.match(/share\\/g\\/([^/]+)/)?.[1]).filter(Boolean);
     const tanayPriorityQuery = "site:facebook.com/groups Tanay Rizal staycation cabin private pool villa family getaway " + approvedTanayGroupLinks.map(group => '"' + group.url + '"').join(" ");
     const tanayRotatingQueries = [
       "site:facebook.com/groups Tanay Rizal cabin staycation mountain view sea of clouds",
