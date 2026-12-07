@@ -597,6 +597,40 @@ function createMiaAmenitiesGraphic(data){
  ctx.fillStyle=gold;ctx.font="bold 26px Arial";wrapCanvasText(ctx,"50% DOWNPAYMENT OR FULL PAYMENT ACCEPTED",72,y,930,34,1);ctx.fillStyle=ink;ctx.font="bold 32px Arial";ctx.fillText("MESSAGE US TO INQUIRE",72,y+68);
  return canvas.toDataURL("image/png");
 }
+const miaGraphicJobs=new Set();
+async function loadMiaPostImage(postId,img){
+ try{
+  const key=connectedKey||keyInput.value.trim();
+  const res=await fetch(API+"/api/office/marketing/posts/"+postId+"/image",{headers:{"X-Office-Key":toBase64Utf8(String(key||""))}});
+  if(!res.ok)throw new Error("Image request failed (HTTP "+res.status+").");
+  const blob=await res.blob(),objectUrl=URL.createObjectURL(blob);
+  img.onload=()=>URL.revokeObjectURL(objectUrl);
+  img.onerror=()=>{URL.revokeObjectURL(objectUrl);img.alt="Amenities graphic could not be displayed."};
+  img.src=objectUrl;
+ }catch(error){
+  img.alt="Amenities graphic unavailable: "+error.message;
+  const statusBox=$("miaPostStatus");if(statusBox)statusBox.textContent="Graphic loading issue for POST #"+postId+": "+error.message;
+ }
+}
+async function ensureMiaPostGraphic(post){
+ const id=Number(post&&post.id);
+ if(!id||post.has_generated_image||!post.graphic_data||miaGraphicJobs.has(id))return;
+ miaGraphicJobs.add(id);
+ const statusBox=$("miaPostStatus");
+ try{
+  if(statusBox)statusBox.textContent="Preparing the text-only amenities graphic for POST #"+id+"...";
+  let imageData=createMiaAmenitiesGraphic(post.graphic_data);
+  if(imageData.length>790000)imageData=document.createElement("canvas").toDataURL("image/jpeg",0.82);
+  if(imageData.length>800000)throw new Error("Graphic is larger than the allowed upload size.");
+  await api("/api/office/marketing/posts/"+id+"/image","POST",{image_data:imageData});
+  if(statusBox)statusBox.textContent="Amenities graphic created for POST #"+id+".";
+  await refresh();
+ }catch(error){
+  if(statusBox)statusBox.textContent="Amenities graphic failed for POST #"+id+": "+error.message+". Do not publish this draft yet.";
+  const placeholder=document.querySelector('[data-mia-graphic-status="'+id+'"]');
+  if(placeholder)placeholder.textContent="GRAPHIC NOT READY — "+error.message;
+ }finally{miaGraphicJobs.delete(id)}
+}
 function showStatus(msg,good=false){status.textContent=msg;status.style.borderLeftColor=good?"#69c58b":"#e7bf70"}
 async function refresh(){
  try{
@@ -632,7 +666,7 @@ $("miaProspectList").addEventListener("click",async e=>{
 });
 function renderMiaPosts(posts){
  const box=$("miaPostList");if(!box)return;
- box.innerHTML=posts.length?posts.map(p=>'<div class="taskRow"><b>POST #'+p.id+' · '+escapeHtml(p.status.replace(/_/g," ").toUpperCase())+'</b><p style="white-space:pre-wrap">'+escapeHtml(p.caption)+'</p>'+(p.has_generated_image?'<img data-mia-post-image="'+p.id+'" alt="Generated amenities graphic" style="display:block;width:100%;max-width:420px;height:auto;border-radius:12px;margin:10px 0;background:#fff">':'')+(p.image_url?'<p><a href="'+escapeHtml(p.image_url)+'" target="_blank" rel="noopener">VIEW IMAGE ↗</a></p>':'')+(p.status==="pending_approval"?'<div class="huntActions"><button class="gold" data-publish-mia="'+p.id+'">APPROVE & PUBLISH</button><button data-reject-mia="'+p.id+'">NOT APPROVED</button></div>':'')+(p.facebook_post_id?'<small>Facebook ID: '+escapeHtml(p.facebook_post_id)+'</small>':'')+'</div>').join(""):'<p>No post drafts yet.</p>';
+ box.innerHTML=posts.length?posts.map(p=>'<div class="taskRow"><b>POST #'+p.id+' · '+escapeHtml(p.status.replace(/_/g," ").toUpperCase())+'</b><p style="white-space:pre-wrap">'+escapeHtml(p.caption)+'</p>'+(p.has_generated_image?'<img data-mia-post-image="'+p.id+'" alt="Generated text-only amenities graphic" style="display:block;width:100%;max-width:420px;height:auto;border-radius:12px;margin:10px 0;background:transparent">':'<div data-mia-graphic-status="'+p.id+'" class="huntNotice">Preparing text-only amenities graphic...</div>')+(p.image_url?'<p><a href="'+escapeHtml(p.image_url)+'" target="_blank" rel="noopener">VIEW IMAGE ↗</a></p>':'')+(p.status==="pending_approval"?'<div class="huntActions"><button class="gold" data-publish-mia="'+p.id+'">APPROVE & PUBLISH</button><button data-reject-mia="'+p.id+'">NOT APPROVED</button></div>':'')+(p.facebook_post_id?'<small>Facebook ID: '+escapeHtml(p.facebook_post_id)+'</small>':'')+'</div>').join(""):'<p>No post drafts yet.</p>';
  box.querySelectorAll("img[data-mia-post-image]").forEach(img=>loadMiaPostImage(Number(img.dataset.miaPostImage),img));
  posts.forEach(post=>ensureMiaPostGraphic(post));
 }
@@ -644,8 +678,8 @@ $("miaGeneratePost").onclick=async()=>{
  try{
   const result=await api("/api/office/marketing/posts/generate","POST",{brief,image_url});
   statusBox.textContent="Caption created. Preparing the amenities graphic...";
-  if(!image_url&&result.graphic_data){const image_data=createMiaAmenitiesGraphic(result.graphic_data);await api("/api/office/marketing/posts/"+result.post.id+"/image","POST",{image_data});statusBox.textContent="Caption + amenities graphic created. Review both below before publishing."}
-  else statusBox.textContent="Caption draft created with your supplied photo link. Review it below before publishing.";
+  if(result.graphic_data){let image_data=createMiaAmenitiesGraphic(result.graphic_data);if(image_data.length>790000)image_data=createMiaAmenitiesGraphic(result.graphic_data).replace(/^data:image\/png/,"data:image/jpeg");await api("/api/office/marketing/posts/"+result.post.id+"/image","POST",{image_data});statusBox.textContent="Caption + text-only amenities graphic created. Review both below before publishing."}
+  else throw new Error("Missing verified property details; no graphic was created.");
   $("miaPostBrief").value="";await refresh();
  }
  catch(e){statusBox.textContent="Draft creation/image generation issue: "+e.message;await refresh()}
