@@ -579,7 +579,7 @@ function wrapCanvasText(ctx,text,x,y,maxWidth,lineHeight,maxLines){
  lines.slice(0,maxLines).forEach((item,index)=>ctx.fillText(item,x,y+index*lineHeight));
  return Math.min(lines.length,maxLines)*lineHeight;
 }
-function createMiaAmenitiesGraphic(data){
+function createMiaAmenitiesGraphic(data,mime="image/png"){
  const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1500;
  const ctx=canvas.getContext("2d");ctx.clearRect(0,0,1080,1500);
  const ink="#17372c",gold="#b18a3b",muted="#52665b";
@@ -595,7 +595,7 @@ function createMiaAmenitiesGraphic(data){
  const bottom=headY+72+Math.max(3,Math.min(6,items.length))*104+16;line(bottom);ctx.fillStyle=ink;ctx.font="bold 28px Arial";wrapCanvasText(ctx,String(data.location||"Tanay, Rizal"),72,bottom+58,930,36,2);
  let y=bottom+118;if(data.children_policy){ctx.fillStyle=muted;ctx.font="25px Arial";wrapCanvasText(ctx,String(data.children_policy),72,y,930,32,1);y+=48}
  ctx.fillStyle=gold;ctx.font="bold 26px Arial";wrapCanvasText(ctx,"50% DOWNPAYMENT OR FULL PAYMENT ACCEPTED",72,y,930,34,1);ctx.fillStyle=ink;ctx.font="bold 32px Arial";ctx.fillText("MESSAGE US TO INQUIRE",72,y+68);
- return canvas.toDataURL("image/png");
+ return mime==="image/jpeg"?canvas.toDataURL("image/jpeg",0.82):canvas.toDataURL("image/png");
 }
 const miaGraphicJobs=new Set();
 async function loadMiaPostImage(postId,img){
@@ -620,7 +620,7 @@ async function ensureMiaPostGraphic(post){
  try{
   if(statusBox)statusBox.textContent="Preparing the text-only amenities graphic for POST #"+id+"...";
   let imageData=createMiaAmenitiesGraphic(post.graphic_data);
-  if(imageData.length>790000)imageData=document.createElement("canvas").toDataURL("image/jpeg",0.82);
+  if(imageData.length>790000)imageData=createMiaAmenitiesGraphic(post.graphic_data,"image/jpeg");
   if(imageData.length>800000)throw new Error("Graphic is larger than the allowed upload size.");
   await api("/api/office/marketing/posts/"+id+"/image","POST",{image_data:imageData});
   if(statusBox)statusBox.textContent="Amenities graphic created for POST #"+id+".";
@@ -678,7 +678,7 @@ $("miaGeneratePost").onclick=async()=>{
  try{
   const result=await api("/api/office/marketing/posts/generate","POST",{brief,image_url});
   statusBox.textContent="Caption created. Preparing the amenities graphic...";
-  if(result.graphic_data){let image_data=createMiaAmenitiesGraphic(result.graphic_data);if(image_data.length>790000)image_data=createMiaAmenitiesGraphic(result.graphic_data).replace(/^data:image\/png/,"data:image/jpeg");await api("/api/office/marketing/posts/"+result.post.id+"/image","POST",{image_data});statusBox.textContent="Caption + text-only amenities graphic created. Review both below before publishing."}
+  if(result.graphic_data){let image_data=createMiaAmenitiesGraphic(result.graphic_data);if(image_data.length>790000)image_data=createMiaAmenitiesGraphic(result.graphic_data,"image/jpeg");await api("/api/office/marketing/posts/"+result.post.id+"/image","POST",{image_data});statusBox.textContent="Caption + text-only amenities graphic created. Review both below before publishing."}
   else throw new Error("Missing verified property details; no graphic was created.");
   $("miaPostBrief").value="";await refresh();
  }
