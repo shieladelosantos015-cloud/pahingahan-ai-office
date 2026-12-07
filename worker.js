@@ -1297,7 +1297,24 @@ async function handleOfficeApi(request, env) {
     if (request.method === "GET" && path === "/api/office/marketing/posts") {
       await ensureMarketingPostsTable(env);
       const posts = await env.DB.prepare("SELECT id, brief, caption, image_url, status, facebook_post_id, created_at, published_at, CASE WHEN image_data IS NOT NULL THEN 1 ELSE 0 END AS has_generated_image FROM marketing_posts ORDER BY id DESC LIMIT 12").all();
-      return json({ ok: true, posts: posts.results || [] });
+      const enrichedPosts = (posts.results || []).map(post => {
+        const propertyKey = resolveMarketingPostProperty(post.brief);
+        const facts = propertyKey ? getMarketingPostFacts(propertyKey) : null;
+        return {
+          ...post,
+          graphic_data: facts ? {
+            property_name: facts.property_name,
+            price: facts.price,
+            maximum_capacity: facts.maximum_capacity,
+            additional_guest_rate: facts.additional_guest_rate,
+            location: facts.location,
+            amenities: facts.confirmed_amenities.slice(0, 8),
+            children_policy: facts.children_policy,
+            booking_policy: facts.booking_policy
+          } : null
+        };
+      });
+      return json({ ok: true, posts: enrichedPosts });
     }
 
 
