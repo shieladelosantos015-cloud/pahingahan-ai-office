@@ -614,7 +614,7 @@ async function loadMiaPostImage(postId,img){
 }
 async function ensureMiaPostGraphic(post){
  const id=Number(post&&post.id);
- if(!id||post.has_generated_image||!post.graphic_data||miaGraphicJobs.has(id))return;
+ if(!id||post.status!=="pending_approval"||post.has_generated_image||!post.graphic_data||miaGraphicJobs.has(id))return;
  miaGraphicJobs.add(id);
  const statusBox=$("miaPostStatus");
  try{
