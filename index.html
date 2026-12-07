@@ -184,7 +184,8 @@ button:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px
 <h3 style="color:var(--gold)">✦ MIA · FACEBOOK POST APPROVAL</h3>
 <p style="color:#c5d2c0;font-size:11px">Si Mia ang gagawa ng caption. I-review mo muna ang draft; ikaw lang ang puwedeng mag-approve at mag-publish.</p>
 <label class="taskLabel" for="miaPostBrief">POST INSTRUCTION</label><textarea id="miaPostBrief" class="taskInput" rows="3" maxlength="1200" placeholder="Hal. Gumawa ng post tungkol sa relaxing weekend staycation"></textarea>
-<label class="taskLabel" for="miaPostImage">PUBLIC HTTPS IMAGE LINK (OPTIONAL)</label><input id="miaPostImage" class="taskInput" type="url" placeholder="Paste a public image URL, if available">
+<label class="taskLabel" for="miaPostImage">OPTIONAL PHOTO LINK (OVERRIDES THE AMENITIES GRAPHIC)</label><input id="miaPostImage" class="taskInput" type="url" placeholder="Leave blank to auto-create a designed amenities graphic">
+<p style="color:#c5d2c0;font-size:11px">Kapag walang photo link, automatic na gagawa si Mia ng 1080×1350 amenity graphic gamit ang verified details ng napiling property. Walang pekeng unit photo.</p>
 <div class="huntActions"><button id="miaGeneratePost" class="gold">MIA · CREATE POST DRAFT</button><button id="miaRefreshPosts">REFRESH DRAFTS</button></div>
 <div id="miaPostStatus" class="huntNotice">Waiting for a post idea.</div><div id="miaPostList" class="huntNotice">No post drafts loaded.</div>
 <h3 style="color:var(--gold)">✦ CUSTOMER RELATIONS · AGENT WORK OUTPUT</h3><div id="agentWorkOutput" class="huntNotice">Completed AI-generated work will appear here.</div><h3 style="color:var(--gold)">📅 BOOKING INQUIRIES · OWNER REVIEW</h3><p style="color:#c5d2c0;font-size:11px">Messenger booking requests appear here. Review the guest details and payment first. Only press confirm after you have personally verified payment.</p><div id="bookingInquiryList" class="huntNotice">No booking inquiries loaded.</div><h3 style="color:var(--gold)">📋 CLOUD TASKS</h3><div id="cloudTaskList"></div>
@@ -568,6 +569,45 @@ async function api(path,method="GET",body){
  if(!res.ok) throw new Error((data.error||("HTTP "+res.status))+(data.details?" | Details: "+data.details:""));
  return data;
 }
+function roundedRect(ctx,x,y,w,h,r,fill){
+ ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+}
+function wrapCanvasText(ctx,text,x,y,maxWidth,lineHeight,maxLines){
+ const words=String(text||"").split(/\s+/),lines=[];let line="";
+ for(const word of words){const test=line?line+" "+word:word;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word}else line=test}
+ if(line)lines.push(line);
+ lines.slice(0,maxLines).forEach((item,index)=>ctx.fillText(item,x,y+index*lineHeight));
+ return Math.min(lines.length,maxLines)*lineHeight;
+}
+function createMiaAmenitiesGraphic(data){
+ const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1350;const ctx=canvas.getContext("2d");
+ const bg=ctx.createLinearGradient(0,0,1080,1350);bg.addColorStop(0,"#102d26");bg.addColorStop(.58,"#234b3d");bg.addColorStop(1,"#0d211d");ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1350);
+ ctx.fillStyle="rgba(221,190,119,.10)";ctx.beginPath();ctx.arc(900,190,250,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#345f4d";ctx.beginPath();ctx.moveTo(0,440);ctx.lineTo(240,220);ctx.lineTo(430,430);ctx.lineTo(680,170);ctx.lineTo(1080,490);ctx.lineTo(1080,650);ctx.lineTo(0,650);ctx.closePath();ctx.fill();
+ ctx.fillStyle="#1b3d32";ctx.beginPath();ctx.moveTo(0,520);ctx.lineTo(270,360);ctx.lineTo(500,560);ctx.lineTo(780,330);ctx.lineTo(1080,560);ctx.lineTo(1080,720);ctx.lineTo(0,720);ctx.closePath();ctx.fill();
+ ctx.fillStyle="#e6c987";ctx.font="bold 32px Arial";ctx.fillText("PAHINGAHAN STAYCATION",72,92);
+ ctx.fillStyle="#fffaf0";ctx.font="bold 64px Arial";wrapCanvasText(ctx,data.property_name,72,190,900,76,2);
+ ctx.fillStyle="#e6c987";ctx.font="bold 26px Arial";ctx.fillText("AMENITY HIGHLIGHTS",72,350);
+ roundedRect(ctx,68,400,944,180,28,"#f5efdf");ctx.fillStyle="#17372c";ctx.font="bold 54px Arial";wrapCanvasText(ctx,data.price,108,475,860,62,2);
+ ctx.fillStyle="#416052";ctx.font="bold 27px Arial";ctx.fillText("MAX CAPACITY: "+data.maximum_capacity+" GUESTS",108,545);
+ ctx.fillStyle="#fffaf0";ctx.font="bold 30px Arial";ctx.fillText("WHAT YOU'LL ENJOY",72,660);
+ (data.amenities||[]).slice(0,6).forEach((item,index)=>{
+  const col=index%2,row=Math.floor(index/2),x=68+col*482,y=700+row*142;roundedRect(ctx,x,y,450,112,20,"rgba(255,250,240,.12)");
+  ctx.fillStyle="#e6c987";ctx.beginPath();ctx.arc(x+42,y+56,17,0,Math.PI*2);ctx.fill();ctx.fillStyle="#17372c";ctx.font="bold 22px Arial";ctx.fillText("✓",x+34,y+64);
+  ctx.fillStyle="#fffaf0";ctx.font="bold 27px Arial";wrapCanvasText(ctx,item,x+76,y+47,345,32,2);
+ });
+ ctx.fillStyle="#e6c987";ctx.font="bold 26px Arial";wrapCanvasText(ctx,String(data.location||"Tanay, Rizal").toUpperCase(),72,1165,920,32,2);
+ ctx.fillStyle="#fffaf0";ctx.font="24px Arial";ctx.fillText("50% DOWNPAYMENT OR FULL PAYMENT ACCEPTED",72,1240);
+ ctx.fillStyle="#e6c987";ctx.font="bold 32px Arial";ctx.fillText("MESSAGE US TO INQUIRE",72,1300);
+ return canvas.toDataURL("image/jpeg",.84);
+}
+const miaImageUrls=new Map();
+async function loadMiaPostImage(id,img){
+ try{const key=connectedKey||keyInput.value.trim(),headers=new Headers();headers.set("X-Office-Key",toBase64Utf8(String(key||"")));
+  const res=await fetch(API+"/api/office/marketing/posts/"+id+"/image",{headers});if(!res.ok)throw new Error("Image unavailable");
+  const blob=await res.blob(),url=URL.createObjectURL(blob),previous=miaImageUrls.get(id);if(previous)URL.revokeObjectURL(previous);miaImageUrls.set(id,url);img.src=url;
+ }catch{img.alt="Generated amenities graphic could not be loaded."}
+}
 function showStatus(msg,good=false){status.textContent=msg;status.style.borderLeftColor=good?"#69c58b":"#e7bf70"}
 async function refresh(){
  try{
@@ -603,15 +643,22 @@ $("miaProspectList").addEventListener("click",async e=>{
 });
 function renderMiaPosts(posts){
  const box=$("miaPostList");if(!box)return;
- box.innerHTML=posts.length?posts.map(p=>'<div class="taskRow"><b>POST #'+p.id+' · '+escapeHtml(p.status.replace(/_/g," ").toUpperCase())+'</b><p style="white-space:pre-wrap">'+escapeHtml(p.caption)+'</p>'+(p.image_url?'<p><a href="'+escapeHtml(p.image_url)+'" target="_blank" rel="noopener">VIEW IMAGE ↗</a></p>':'')+(p.status==="pending_approval"?'<div class="huntActions"><button class="gold" data-publish-mia="'+p.id+'">APPROVE & PUBLISH</button><button data-reject-mia="'+p.id+'">NOT APPROVED</button></div>':'')+(p.facebook_post_id?'<small>Facebook ID: '+escapeHtml(p.facebook_post_id)+'</small>':'')+'</div>').join(""):'<p>No post drafts yet.</p>';
+ box.innerHTML=posts.length?posts.map(p=>'<div class="taskRow"><b>POST #'+p.id+' · '+escapeHtml(p.status.replace(/_/g," ").toUpperCase())+'</b><p style="white-space:pre-wrap">'+escapeHtml(p.caption)+'</p>'+(p.has_generated_image?'<img data-mia-post-image="'+p.id+'" alt="Generated amenities graphic" style="display:block;width:100%;max-width:420px;height:auto;border-radius:12px;margin:10px 0;background:#17372c">':'')+(p.image_url?'<p><a href="'+escapeHtml(p.image_url)+'" target="_blank" rel="noopener">VIEW IMAGE ↗</a></p>':'')+(p.status==="pending_approval"?'<div class="huntActions"><button class="gold" data-publish-mia="'+p.id+'">APPROVE & PUBLISH</button><button data-reject-mia="'+p.id+'">NOT APPROVED</button></div>':'')+(p.facebook_post_id?'<small>Facebook ID: '+escapeHtml(p.facebook_post_id)+'</small>':'')+'</div>').join(""):'<p>No post drafts yet.</p>';
+ box.querySelectorAll("img[data-mia-post-image]").forEach(img=>loadMiaPostImage(Number(img.dataset.miaPostImage),img));
 }
 $("miaGeneratePost").onclick=async()=>{
  const brief=$("miaPostBrief").value.trim(),image_url=$("miaPostImage").value.trim(),statusBox=$("miaPostStatus");
  if(!brief){statusBox.textContent="Ilagay muna ang post instruction.";return}
  const btn=$("miaGeneratePost");btn.disabled=true;btn.textContent="MIA IS WRITING...";
  statusBox.textContent="Mia is creating your Facebook post draft...";
- try{const result=await api("/api/office/marketing/posts/generate","POST",{brief,image_url});statusBox.textContent="Draft #"+result.post.id+" created. Review it below before publishing."; $("miaPostBrief").value="";await refresh()}
- catch(e){statusBox.textContent="Could not create draft: "+e.message}
+ try{
+  const result=await api("/api/office/marketing/posts/generate","POST",{brief,image_url});
+  statusBox.textContent="Caption created. Preparing the amenities graphic...";
+  if(!image_url&&result.graphic_data){const image_data=createMiaAmenitiesGraphic(result.graphic_data);await api("/api/office/marketing/posts/"+result.post.id+"/image","POST",{image_data});statusBox.textContent="Caption + amenities graphic created. Review both below before publishing."}
+  else statusBox.textContent="Caption draft created with your supplied photo link. Review it below before publishing.";
+  $("miaPostBrief").value="";await refresh();
+ }
+ catch(e){statusBox.textContent="Draft creation/image generation issue: "+e.message;await refresh()}
  finally{btn.disabled=false;btn.textContent="MIA · CREATE POST DRAFT"}
 };
 $("miaRefreshPosts").onclick=async()=>{try{const result=await api("/api/office/marketing/posts");renderMiaPosts(result.posts||[]);$("miaPostStatus").textContent="Draft list refreshed."}catch(e){$("miaPostStatus").textContent=e.message}};
