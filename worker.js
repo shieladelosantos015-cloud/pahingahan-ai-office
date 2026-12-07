@@ -333,16 +333,17 @@ async function createMessagingProspectTask(env, prospectId, discoveredAutomatica
   const details = await env.DB.prepare("SELECT prospect_type, title, url, snippet FROM marketing_prospects WHERE id = ?").bind(prospectId).first();
   if (!details || details.prospect_type !== "client") return null;
 
-  const taskTitle = "Prepare budget-friendly staycation opening message: " + String(details.title || ("Prospect #" + prospectId)).slice(0, 110);
-  const openingSpiel = "Hello po! 😊 Naghahanap pa po ba kayo ng staycation? Baka po may ma-offer kaming budget-friendly staycation option na bagay sa inyong date at budget. May iba't ibang property options po kami. If interested po kayo, ano pong preferred date ninyo at ilang guests po kayo? Iche-check po namin kung anong option ang available. No pressure po—happy to help!";
+  const taskTitle = "Prepare public approach for Tanay staycation prospect: " + String(details.title || ("Prospect #" + prospectId)).slice(0, 100);
+  const openingSpiel = "Hello po! 😊 If naghahanap pa po kayo ng staycation around Tanay, baka po swak sa inyo ang Pahingahan Staycation. May cozy cabin at private-pool options po kami, depende sa budget at number of guests. Message lang po kayo sa Pahingahan Staycation Page para ma-assist namin kayo at mahanapan ng option na bagay sa preferred date at budget ninyo. Happy to help po! ❤️";
   const taskDescription = [
     discoveredAutomatically
-      ? "Mia automatically found a specific public post with buyer-intent wording. Treat this as an unverified lead; first check the public post and group rules."
+      ? "Mia automatically found a specific public post with buyer-intent wording about Tanay. Treat this as an unverified lead; check that the post is still current and read the destination's rules."
       : "Owner-reviewed public prospect marked relevant by the owner.",
-    "Prepare a personalized, respectful opening message draft for owner review.",
-    "Do not send a Messenger DM, contact the person, join a group, comment, or follow a page automatically. Only contact through a method permitted by the platform and the group's rules, after owner approval.",
-    "Do not assume the post author is the account owner or that the post is still current. Verify context manually.",
-    "Suggested opening spiel (personalize only with verified details): " + openingSpiel,
+    "AUTOMATIC DRAFT: Prepare a personalized, respectful Taglish public comment. Generating this draft does not require owner approval.",
+    "Suggested public comment (personalize only with details clearly stated in the public post): " + openingSpiel,
+    "Posting rule: publish automatically only if the destination is a public Page/post and the official Meta API explicitly supports commenting on that exact destination with the connected Page permissions. Do not use unofficial endpoints, browser automation, or workarounds. If the API does not support that destination (including Facebook Groups), save this ready-to-copy draft and mark the lead as needing manual posting instead.",
+    "Do not send unsolicited Messenger DMs. Invite the prospect to message the Pahingahan Staycation Page; reply automatically only after the person initiates an eligible Page conversation.",
+    "Do not assume the post author is the account owner or that the post is still current. Do not expose or repeat personal contact details from the post.",
     "Ask for preferred date and number of guests; do not promise rates, availability, amenities, or a specific property until verified.",
     "Prospect type: " + String(details.prospect_type || "unknown"),
     "Title: " + String(details.title || ""),
