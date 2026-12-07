@@ -348,7 +348,53 @@ function joyMove(e){const r=joystick.getBoundingClientRect(),dx=e.clientX-r.left
 joystick.addEventListener('pointerdown',e=>{joyDown=true;joystick.setPointerCapture(e.pointerId);joyMove(e)});joystick.addEventListener('pointermove',e=>{if(joyDown)joyMove(e)});function joyEnd(){joyDown=false;joy={x:0,y:0};stick.style.transform=''}joystick.addEventListener('pointerup',joyEnd);joystick.addEventListener('pointercancel',joyEnd);
 function resize(){const w=main.clientWidth,h=main.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}window.addEventListener('resize',resize);resize();
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;
- agents.forEach((a,i)=>{const u=a.userData;if(u.walk){const target=u.route[u.target];const dx=target.x-a.position.x,dz=target.z-a.position.z,dist=Math.hypot(dx,dz);if(dist<.12){u.target=(u.target+1)%u.route.length}else{const step=Math.min(dist,dt*(i===1?1.0:.7));a.position.x+=dx/dist*step;a.position.z+=dz/dist*step;a.position.y=Math.abs(Math.sin(t*8+u.phase))*.045;a.rotation.y=Math.atan2(dx,dz);u.legs[0].rotation.x=Math.sin(t*8+u.phase)*.62;u.legs[1].rotation.x=-Math.sin(t*8+u.phase)*.62;u.arms[0].rotation.x=-u.legs[0].rotation.x*.62;u.arms[1].rotation.x=-u.legs[1].rotation.x*.62;u.torso.rotation.z=Math.sin(t*8+u.phase)*.035;u.head.rotation.z=Math.sin(t*4+u.phase)*.025}}else{a.position.y=Math.sin(t*1.7+u.phase)*.018;u.legs[0].rotation.x=THREE.MathUtils.damp(u.legs[0].rotation.x,0,8,dt);u.legs[1].rotation.x=THREE.MathUtils.damp(u.legs[1].rotation.x,0,8,dt);u.arms[0].rotation.x=Math.sin(t*1.6+u.phase)*.12;u.arms[1].rotation.x=Math.cos(t*1.6+u.phase)*.12;u.torso.rotation.z=Math.sin(t*1.6+u.phase)*.018;u.head.rotation.y=Math.sin(t*.8+u.phase)*.06}});
+ agents.forEach((a,i)=>{
+  const u=a.userData;
+  if(u.walk){
+   if(u.pause===undefined)u.pause=0;
+   const target=u.route[u.target],dx=target.x-a.position.x,dz=target.z-a.position.z,dist=Math.hypot(dx,dz);
+   if(dist<.16){
+    if(u.mode!=="working"){u.mode="working";u.pause=1.7+(i%3)*.65;u.workSeed=t+i*.7}
+    u.pause-=dt;
+    if(u.pause<=0){u.target=(u.target+1)%u.route.length;u.mode="walking"}
+   }else{
+    u.mode="walking";
+    const speed=i===1?1.02:.82,step=Math.min(dist,dt*speed);
+    a.position.x+=dx/dist*step;a.position.z+=dz/dist*step;
+    const desiredYaw=Math.atan2(dx,dz),angle=Math.atan2(Math.sin(desiredYaw-a.rotation.y),Math.cos(desiredYaw-a.rotation.y));
+    a.rotation.y+=angle*Math.min(1,dt*8);
+    const stride=Math.sin(t*10+u.phase);
+    a.position.y=Math.abs(stride)*.035;
+    u.legs[0].rotation.x=stride*.55;u.legs[1].rotation.x=-stride*.55;
+    u.arms[0].rotation.x=-u.legs[0].rotation.x*.52;u.arms[1].rotation.x=-u.legs[1].rotation.x*.52;
+    u.arms[0].rotation.z=THREE.MathUtils.damp(u.arms[0].rotation.z,0,10,dt);
+    u.arms[1].rotation.z=THREE.MathUtils.damp(u.arms[1].rotation.z,0,10,dt);
+    u.torso.rotation.z=Math.sin(t*10+u.phase)*.025;
+    u.head.rotation.z=Math.sin(t*5+u.phase)*.018;
+   }
+   if(u.mode==="working"){
+    const w=t+(u.workSeed||0),wave=Math.sin(w*(i===2?5.5:4.2));
+    u.legs[0].rotation.x=THREE.MathUtils.damp(u.legs[0].rotation.x,0,9,dt);
+    u.legs[1].rotation.x=THREE.MathUtils.damp(u.legs[1].rotation.x,0,9,dt);
+    const typing=(i===1||i===2||i===4);
+    u.arms[0].rotation.x=THREE.MathUtils.damp(u.arms[0].rotation.x,typing?-.72:-.28,7,dt);
+    u.arms[1].rotation.x=THREE.MathUtils.damp(u.arms[1].rotation.x,typing?-.72:-.28,7,dt);
+    u.arms[0].rotation.z=THREE.MathUtils.damp(u.arms[0].rotation.z,typing?-.12:Math.sin(w*2.1)*.42,7,dt);
+    u.arms[1].rotation.z=THREE.MathUtils.damp(u.arms[1].rotation.z,typing?.12:0,7,dt);
+    u.torso.rotation.z=THREE.MathUtils.damp(u.torso.rotation.z,Math.sin(w*1.8)*.018,5,dt);
+    u.head.rotation.x=THREE.MathUtils.damp(u.head.rotation.x,Math.sin(w*2.4)*.045,5,dt);
+    u.head.rotation.y=THREE.MathUtils.damp(u.head.rotation.y,Math.sin(w*1.1)*.07,5,dt);
+    a.position.y=THREE.MathUtils.damp(a.position.y,Math.sin(w*2)*.012,5,dt);
+   }
+  }else{
+   a.position.y=Math.sin(t*1.7+u.phase)*.018;
+   u.legs[0].rotation.x=THREE.MathUtils.damp(u.legs[0].rotation.x,0,8,dt);
+   u.legs[1].rotation.x=THREE.MathUtils.damp(u.legs[1].rotation.x,0,8,dt);
+   u.arms[0].rotation.x=Math.sin(t*1.6+u.phase)*.12;u.arms[1].rotation.x=Math.cos(t*1.6+u.phase)*.12;
+   u.arms[0].rotation.z=THREE.MathUtils.damp(u.arms[0].rotation.z,0,8,dt);u.arms[1].rotation.z=THREE.MathUtils.damp(u.arms[1].rotation.z,0,8,dt);
+   u.torso.rotation.z=Math.sin(t*1.6+u.phase)*.018;u.head.rotation.y=Math.sin(t*.8+u.phase)*.06;
+  }
+ });
  if(isFP){let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y,side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,l=Math.hypot(f,side);if(l>1){f/=l;side/=l}ownerPos.x+=(Math.cos(yaw)*side+Math.sin(yaw)*f)*dt*3.5;ownerPos.z+=(Math.sin(yaw)*side-Math.cos(yaw)*f)*dt*3.5;ownerPos.x=THREE.MathUtils.clamp(ownerPos.x,-10.3,10.3);ownerPos.z=THREE.MathUtils.clamp(ownerPos.z,-7.2,7.2);camera.position.set(ownerPos.x,1.7,ownerPos.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0)}
  else{const target=followMode?selectedAgent.position:new THREE.Vector3(0,0,0);const desired=new THREE.Vector3(target.x,topZoom,target.z+topZoom);camera.position.lerp(desired,.08);camera.lookAt(target)}
  updateTasks();renderer.render(scene,camera)}
