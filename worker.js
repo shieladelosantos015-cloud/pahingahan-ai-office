@@ -319,7 +319,8 @@ async function runMiaProspectSearch(env) {
         console.error("Mia Tavily search failed:", error && error.message);
       }
     }
-    await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Daily public prospect search", "Mia used up to 2 basic public-web searches: Tanay/Rizal group research runs only when owner-approved group links already joined by the Page are configured; otherwise group research stays paused. A separate location-independent search finds relevant follow-to-follow Pages/creators nationwide. Nationwide page-growth results are not treated as booking leads. Only publicly indexed Facebook URLs are saved; all results require owner review.").run();
+    await createFollowToFollowPostDraft(env, day);
+    await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Daily public prospect search", "Mia used up to 2 basic public-web searches: Tanay/Rizal group research runs only when owner-approved group links already joined by the Page are configured; otherwise group research stays paused. A separate location-independent search finds relevant follow-to-follow Pages/creators nationwide. Nationwide page-growth results are saved as page-growth prospects, never booking leads. A daily organic follow-to-follow community post draft is generated into the approval queue; no automatic following, mass messaging, or paid spend.").run();
   } catch (error) {
     console.error("Mia prospect search routine failed:", error && error.message);
   }
@@ -984,6 +985,58 @@ async function callGoogleCalendar(env, payload) {
     throw new Error("Google Calendar request failed with HTTP " + response.status + ".");
   }
   return result;
+}
+
+async function createFollowToFollowPostDraft(env, day) {
+  if (!env.DB || !env.AI || typeof env.AI.run !== "function") return { created: false, reason: "AI binding unavailable" };
+  await ensureMarketingPostsTable(env);
+  const brief = "FOLLOW-TO-FOLLOW COMMUNITY POST | " + day;
+  const existing = await env.DB.prepare("SELECT id FROM marketing_posts WHERE brief = ? LIMIT 1").bind(brief).first();
+  if (existing) return { created: false, post_id: existing.id, reason: "already generated today" };
+
+  const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
+    messages: [
+      {
+        role: "system",
+        content: "You are Mia, Marketing Manager of Pahingahan Staycation. Write one friendly, natural Taglish Facebook community/networking post inviting travel, staycation, camping, family-outing and lifestyle Pages/creators anywhere in the Philippines or abroad to discover and support each other's content genuinely. It should sound warm and human, not spammy. Mention Pahingahan Staycation naturally, invite people to share their public Page name or connect, and encourage genuine mutual support. Do not demand likes, shares, comments, or guaranteed follow-backs. Do not promise that Pahingahan will follow every account. Do not invent rates, availability, amenities, follower counts, promotions, or property facts. Use 3-5 relevant hashtags. Return only the ready-to-post caption."
+      },
+      {
+        role: "user",
+        content: "Create a fresh daily follow-to-follow / page-growth community post for Pahingahan Staycation. Keep it concise, engaging, natural Taglish, and suitable for a public Facebook Page."
+      }
+    ],
+    max_tokens: 350,
+    temperature: 0.7
+  });
+
+  function readGeneratedText(value, depth = 0) {
+    if (depth > 6 || value == null) return "";
+    if (typeof value === "string") return value.trim();
+    if (typeof value === "object") {
+      for (const key of ["response", "generated_text", "text", "output", "content", "result"]) {
+        if (value[key] !== undefined) {
+          const found = readGeneratedText(value[key], depth + 1);
+          if (found) return found;
+        }
+      }
+      for (const nested of Object.values(value)) {
+        const found = readGeneratedText(nested, depth + 1);
+        if (found) return found;
+      }
+    }
+    return "";
+  }
+
+  const caption = readGeneratedText(result);
+  if (!caption) throw new Error("Mia could not generate the follow-to-follow caption.");
+  const saved = await env.DB.prepare("INSERT INTO marketing_posts (brief, caption, status) VALUES (?, ?, 'pending_approval')").bind(brief, caption).run();
+  const postId = saved.meta && saved.meta.last_row_id || null;
+  await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind(
+    "Marketing Department",
+    "Follow-to-follow post draft generated",
+    "Mia generated a nationwide organic page-growth/community networking caption and saved it to the owner approval queue as post #" + (postId || "pending") + ". No automatic publishing, following, or paid advertising was performed."
+  ).run();
+  return { created: true, post_id: postId };
 }
 
 async function ensureMarketingPostsTable(env) {
