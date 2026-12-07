@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101710"><title>Pahingahan AI Office · 3D Lab</title>
+<style>
+:root{color-scheme:dark;--gold:#e7bf70;--cream:#f4ead4;--panel:#101d15}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101710;color:var(--cream);font:14px Inter,system-ui,Arial}
+#scene{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+header{position:fixed;z-index:5;top:0;left:0;right:0;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(90deg,#09130deF,#203628d9);border-bottom:1px solid #718365}
+.brand{font-weight:900;letter-spacing:.1em;font-size:13px}.brand small{display:block;color:#c1cbb9;font-size:9px;letter-spacing:.15em;margin-top:3px}
+#tools{position:fixed;z-index:5;top:76px;left:12px;display:flex;gap:7px;flex-wrap:wrap;max-width:70%}
+button{border:1px solid #718365;border-radius:9px;background:#203729;color:#f4ead4;padding:9px 12px;font-weight:800;font-size:10px;touch-action:manipulation}
+button.active,button.gold{background:var(--gold);color:#172218;border-color:var(--gold)}
+#team{position:fixed;z-index:4;right:12px;top:76px;width:220px;max-height:calc(100% - 100px);overflow:auto;background:#0b160fee;border:1px solid #687c5e;border-radius:13px;padding:10px}
+#team h3{margin:2px 0 8px;color:var(--gold);font-size:10px;letter-spacing:.15em}
+.agent{padding:9px 5px;border-top:1px solid #45583f;cursor:pointer;display:flex;gap:8px;align-items:center}
+.agent:first-of-type{border-top:0}.dot{width:25px;height:25px;border-radius:8px;display:grid;place-items:center;color:#152017;font-weight:900;flex:none}
+.agent b{display:block;font-size:10px}.agent small{display:block;color:#bdc9b5;font-size:9px;margin-top:3px}
+#selected{position:fixed;z-index:6;left:12px;bottom:14px;width:min(320px,calc(100% - 24px));padding:13px;background:#0b160fee;border:1px solid #687c5e;border-radius:13px;display:none}
+#selected h2{margin:0 0 5px;color:var(--gold);font-size:16px}#selected p{font-size:11px;line-height:1.5;color:#d2ddcc;margin:5px 0 10px}
+#hint{position:fixed;z-index:3;bottom:16px;left:50%;transform:translateX(-50%);font-size:9px;color:#e6e9dc;background:#09130dcc;padding:7px 10px;border-radius:8px;white-space:nowrap}
+#joystick{position:fixed;z-index:5;left:15px;bottom:18px;width:112px;height:112px;border:2px solid #d8e5c766;border-radius:50%;background:#17251d99;display:none;touch-action:none}
+#stick{position:absolute;left:31px;top:31px;width:46px;height:46px;border-radius:50%;background:#e7bf70e8;border:2px solid #fff7}
+#status{font-size:9px;color:#a8c5a5}
+@media(max-width:700px){header{padding:10px}.brand{font-size:10px}#tools{top:62px;max-width:calc(100% - 16px);right:8px}#tools button{padding:7px 8px;font-size:9px}#team{top:auto;right:8px;bottom:142px;width:165px;max-height:38%;padding:7px}.agent{padding:6px 3px}.agent b{font-size:9px}.agent small{font-size:8px}#joystick{display:block}#hint{bottom:135px;font-size:8px}#selected{bottom:12px;width:calc(100% - 190px);min-width:160px}#selected p{font-size:10px}}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<header><div class="brand">🏡 PAHINGAHAN AI OFFICE<small>3D VIRTUAL HEADQUARTERS · DEVELOPMENT LAB</small></div><div id="status">● 3D SCENE INITIALIZING</div></header>
+<div id="tools"><button id="top" class="active">TOP VIEW</button><button id="walk">WALK MODE</button><button id="follow">FOLLOW TEAM</button><button id="home">RESET VIEW</button></div>
+<aside id="team"><h3>✦ YOUR TEAM · SELECT TO INSPECT</h3>
+<div class="agent" data-id="0"><span class="dot" style="background:#80a7d7">M</span><span><b>Michael · General Manager</b><small>Operations & delegation</small></span></div>
+<div class="agent" data-id="1"><span class="dot" style="background:#d99abb">E</span><span><b>Emma · Guest Relations</b><small>Guest inquiries & support</small></span></div>
+<div class="agent" data-id="2"><span class="dot" style="background:#79c5d2">J</span><span><b>Jake · Booking Coordinator</b><small>Booking details & calendar</small></span></div>
+<div class="agent" data-id="3"><span class="dot" style="background:#d6ad68">R</span><span><b>Ryan · Payment Monitor</b><small>Payment handoff monitoring</small></span></div>
+<div class="agent" data-id="4"><span class="dot" style="background:#79a86f">M</span><span><b>Mia · Marketing Manager</b><small>Content & page growth</small></span></div>
+</aside>
+<section id="selected"><h2 id="person">Team member</h2><p id="details"></p><button id="close">CLOSE</button></section>
+<div id="joystick"><div id="stick"></div></div><div id="hint">Team members move between work areas · Tap a team member to inspect</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const root=document.querySelector('#scene'),status=document.querySelector('#status');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x18271e);scene.fog=new THREE.Fog(0x18271e,24,48);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,100);camera.position.set(0,18,20);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=5;controls.maxDistance=34;
+scene.add(new THREE.HemisphereLight(0xf5e9d1,0x304333,2));
+const sun=new THREE.DirectionalLight(0xffe3b2,2.1);sun.position.set(-8,15,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const mat=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness});
+const floor= new THREE.Mesh(new THREE.BoxGeometry(22,.35,15),mat(0x765a3e));floor.position.y=-.25;floor.receiveShadow=true;scene.add(floor);
+const rug=new THREE.Mesh(new THREE.BoxGeometry(8,.04,5),mat(0xb49a72));rug.position.set(0,-.04,0);scene.add(rug);
+function box(w,h,d,x,y,z,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+function desk(x,z,color=0x76543a){box(2.4,.16,1.15,x,.9,z,color);for(const dx of [-1,1])for(const dz of [-.42,.42])box(.12,.9,.12,x+dx,.42,z+dz,0x4a392c);const mon=box(.85,.55,.08,x,1.35,z-.35,0x202b2b);return mon}
+function label(text,x,z){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#142219';ctx.fillRect(0,0,512,128);ctx.fillStyle='#e7bf70';ctx.font='bold 48px Arial';ctx.textAlign='center';ctx.fillText(text,256,82);const tex=new THREE.CanvasTexture(c);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(3.3,.82),new THREE.MeshBasicMaterial({map:tex,transparent:true}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.02,z);scene.add(mesh)}
+// Room dividers and department zones
+box(22,2.5,.18,0,1.15,-7.5,0x344a37);box(.18,2.5,15,-11,1.15,0,0x344a37);box(.18,2.5,15,11,1.15,0,0x344a37);
+box(.18,2.5,7,-3.7,1.15,-4,0x344a37);box(7.4,2.5,.18,0,1.15,-.7,0x344a37);box(.18,2.5,7,3.7,1.15,-4,0x344a37);
+label('MANAGEMENT',-7,-5.9);label('GUEST RELATIONS',0,-5.9);label('BOOKING',7,-5.9);label('OPERATIONS',-7,1.4);label('MARKETING',7,1.4);
+desk(-7,-3.3);desk(0,-3.3);desk(7,-3.3);desk(-7,3.2);desk(7,3.2);
+box(2.2,.7,1.1,-7,.38,5.5,0x52644a);box(2.2,.7,1.1,7,.38,5.5,0x52644a);
+box(1.1,.8,1.1,0,.4,5.4,0x6e5039);box(1.1,.8,1.1,1.5,.4,5.4,0x6e5039);label('LOUNGE & PANTRY',0,6.4);
+// plants
+function plant(x,z){const pot=new THREE.Mesh(new THREE.CylinderGeometry(.28,.35,.5,12),mat(0x9a6546));pot.position.set(x,.2,z);scene.add(pot);const leaf=new THREE.Mesh(new THREE.SphereGeometry(.58,12,10),mat(0x47784d));leaf.position.set(x,.85,z);leaf.scale.y=1.2;scene.add(leaf)}
+plant(-9,-6);plant(9,-6);plant(-9,6);plant(9,6);
+const agentsData=[
+{name:'Michael',role:'General Manager',color:0x477db1,shirt:0x477db1,home:[-7,0,-3.1],route:[[-7,0,-3.1],[-4.8,0,-1.8],[-7,0,3.2],[-5,0,-1.8]],work:'Reviewing office operations'},
+{name:'Emma',role:'Guest Relations',color:0xb66e91,shirt:0xb66e91,home:[0,0,-3.1],route:[[0,0,-3.1],[-1.5,0,-1.8],[0,0,-3.1],[0,0,5.1]],work:'Handling guest inquiries'},
+{name:'Jake',role:'Booking Coordinator',color:0x4c9ba8,shirt:0x4c9ba8,home:[7,0,-3.1],route:[[7,0,-3.1],[4.7,0,-1.8],[7,0,3.2],[5,0,-1.8]],work:'Checking booking details'},
+{name:'Ryan',role:'Payment Monitor',color:0xb58b4f,shirt:0xb58b4f,home:[-7,0,3.2],route:[[-7,0,3.2],[-5,0,1.8],[-7,0,-3.1]],work:'Monitoring owner handoffs'},
+{name:'Mia',role:'Marketing Manager',color:0x5c9258,shirt:0x5c9258,home:[7,0,3.2],route:[[7,0,3.2],[5,0,1.8],[7,0,-3.1],[6,0,5.1]],work:'Preparing marketing content'}
+];
+const people=[];
+function makePerson(data,index){
+ const g=new THREE.Group();const skin=mat(0xe0b38e),shirt=mat(data.shirt),dark=mat(0x29332d),hair=mat(0x392b24);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.62,4,8),shirt);torso.position.y=1.22;torso.castShadow=true;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),skin);head.position.y=1.95;head.castShadow=true;g.add(head);
+ const haircap=new THREE.Mesh(new THREE.SphereGeometry(.275,16,8,0,Math.PI*2,0,Math.PI*.55),hair);haircap.position.y=2.02;g.add(haircap);
+ const eyes=mat(0x29221e);for(const x of [-.09,.09]){const e=new THREE.Mesh(new THREE.SphereGeometry(.025,8,8),eyes);e.position.set(x,1.97,.24);g.add(e)}
+ const arms=[],legs=[];
+ for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.39,1.48,0);const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,3,7),shirt);upper.position.y=-.26;arm.add(upper);g.add(arm);arms.push(arm);
+ const leg=new THREE.Group();leg.position.set(side*.16,.78,0);const lower=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.5,3,7),dark);lower.position.y=-.29;leg.add(lower);g.add(leg);legs.push(leg)}
+ const badge=new THREE.Mesh(new THREE.BoxGeometry(.14,.19,.025),mat(0xe7bf70));badge.position.set(.17,1.45,.31);g.add(badge);
+ const shadow=new THREE.Mesh(new THREE.CircleGeometry(.48,20),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.18}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.02;g.add(shadow);
+ g.position.set(...data.home);scene.add(g);return {group:g,arms,legs,data,index,routeIndex:0,progress:0,mode:'walk',pause:0,phase:index*.8};
+}
+agentsData.forEach((d,i)=>people.push(makePerson(d,i)));
+function selectAgent(i){const p=people[i];if(!p)return;document.querySelector('#person').textContent=p.data.name+' · '+p.data.role;document.querySelector('#details').textContent=p.data.work+'. This is the first 3D animation prototype; the next phase will connect real AI conversations and task execution.';document.querySelector('#selected').style.display='block';followIndex=i}
+document.querySelectorAll('.agent').forEach(el=>el.addEventListener('click',()=>selectAgent(Number(el.dataset.id))));
+document.querySelector('#close').onclick=()=>document.querySelector('#selected').style.display='none';
+let viewMode='top',followIndex=-1,walkPos=new THREE.Vector3(0,2.2,9),keys={};
+function setView(mode){viewMode=mode;document.querySelector('#top').classList.toggle('active',mode==='top');document.querySelector('#walk').classList.toggle('active',mode==='walk');if(mode==='top'){camera.position.set(0,18,20);controls.target.set(0,0,0);controls.maxPolarAngle=Math.PI*.48;controls.enabled=true}else{camera.position.set(0,2.5,10);camera.lookAt(0,1.5,0);controls.target.set(0,1.5,0);controls.maxPolarAngle=Math.PI*.85;controls.enabled=true}followIndex=-1}
+document.querySelector('#top').onclick=()=>setView('top');document.querySelector('#walk').onclick=()=>setView('walk');document.querySelector('#home').onclick=()=>setView('top');document.querySelector('#follow').onclick=()=>{followIndex=followIndex<0?0:-1};
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let joy={x:0,y:0};const pad=document.querySelector('#joystick'),stick=document.querySelector('#stick');let active=false;
+pad.addEventListener('pointerdown',e=>{active=true;pad.setPointerCapture(e.pointerId);moveJoy(e)});pad.addEventListener('pointermove',e=>{if(active)moveJoy(e)});function moveJoy(e){const r=pad.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),k=Math.min(1,48/(len||1));joy.x=dx*k/48;joy.y=dy*k/48;stick.style.transform='translate('+joy.x*30+'px,'+joy.y*30+'px)'}function resetJoy(){active=false;joy={x:0,y:0};stick.style.transform=''}pad.addEventListener('pointerup',resetJoy);pad.addEventListener('pointercancel',resetJoy);
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;
+ people.forEach(p=>{const d=p.data,route=d.route,target=route[p.routeIndex];const pos=p.group.position,dx=target[0]-pos.x,dz=target[2]-pos.z,dist=Math.hypot(dx,dz);
+ if(p.pause>0){p.pause-=dt;p.mode='work'}else if(dist<.18){p.routeIndex=(p.routeIndex+1)%route.length;p.pause=1.1+(p.index%3)*.55;p.mode='work'}else{p.mode='walk';const step=Math.min(dist,dt*1.05);pos.x+=dx/dist*step;pos.z+=dz/dist*step;p.group.rotation.y=Math.atan2(dx,dz)}
+ const walking=p.mode==='walk',s=Math.sin(t*8+p.phase);p.legs[0].rotation.x=walking?s*.65:Math.sin(t*2+p.phase)*.035;p.legs[1].rotation.x=walking?-s*.65:Math.sin(t*2.2+p.phase)*.035;
+ p.arms[0].rotation.x=walking?-s*.48:Math.sin(t*5+p.phase)*.12;p.arms[1].rotation.x=walking?s*.48:Math.cos(t*5+p.phase)*.12;
+ p.arms[0].rotation.z=.08;p.arms[1].rotation.z=-.08;p.group.position.y=walking?Math.abs(s)*.035:Math.sin(t*2+p.phase)*.012;
+ });
+ if(viewMode==='walk'){const speed=.11;walkPos.x+=((keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x)*speed;walkPos.z+=((keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joy.y)*speed;walkPos.x=THREE.MathUtils.clamp(walkPos.x,-9,9);walkPos.z=THREE.MathUtils.clamp(walkPos.z,-6,6);camera.position.x+=(walkPos.x-camera.position.x)*.08;camera.position.z+=(walkPos.z+3-camera.position.z)*.08;controls.target.set(walkPos.x,1.5,walkPos.z-5)}
+ if(followIndex>=0){const p=people[followIndex].group.position;controls.target.lerp(new THREE.Vector3(p.x,1,p.z),.04)}
+ controls.update();renderer.render(scene,camera)
+}animate();status.textContent='● 5 TEAM AVATARS ANIMATING';
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
