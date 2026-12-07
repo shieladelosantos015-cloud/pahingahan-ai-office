@@ -493,6 +493,16 @@ async function processWebhookEvents(body, env) {
       failedCount++;
       const detail = String(error && error.message || error || "Unknown error");
       console.error("Messenger event error:", detail.slice(0, 500));
+      if (env.DB) {
+        try {
+          const failedIncoming = event.message && event.message.text;
+          const failedPostback = event.postback && (event.postback.title || event.postback.payload);
+          const failedMessageText = failedIncoming && failedIncoming.trim() ? failedIncoming.trim() : (failedPostback || "");
+          await createMessengerTeamHandoff(env, senderId, failedMessageText, "AI reply was not confirmed as sent. Error: " + detail.slice(0, 300));
+        } catch (handoffError) {
+          console.error("Messenger Team fallback handoff failed:", String(handoffError && handoffError.message || handoffError).slice(0, 400));
+        }
+      }
       if (/too many subrequests/i.test(detail)) {
         console.error("Messenger fallback skipped because the Worker subrequest quota was exhausted.");
         continue;
