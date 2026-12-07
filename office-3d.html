@@ -54,7 +54,7 @@ const mat=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness}
 const floor= new THREE.Mesh(new THREE.BoxGeometry(22,.35,15),mat(0x765a3e));floor.position.y=-.25;floor.receiveShadow=true;scene.add(floor);
 const rug=new THREE.Mesh(new THREE.BoxGeometry(8,.04,5),mat(0xb49a72));rug.position.set(0,-.04,0);scene.add(rug);
 function box(w,h,d,x,y,z,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
-function desk(x,z,color=0x76543a){box(2.4,.16,1.15,x,.9,z,color);for(const dx of [-1,1])for(const dz of [-.42,.42])box(.12,.9,.12,x+dx,.42,z+dz,0x4a392c);const mon=box(.85,.55,.08,x,.? ,z-.35,0x202b2b);return mon}
+function desk(x,z,color=0x76543a){box(2.4,.16,1.15,x,.9,z,color);for(const dx of [-1,1])for(const dz of [-.42,.42])box(.12,.9,.12,x+dx,.42,z+dz,0x4a392c);const mon=box(.85,.55,.08,x,1.35,z-.35,0x202b2b);return mon}
 function label(text,x,z){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#142219';ctx.fillRect(0,0,512,128);ctx.fillStyle='#e7bf70';ctx.font='bold 48px Arial';ctx.textAlign='center';ctx.fillText(text,256,82);const tex=new THREE.CanvasTexture(c);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(3.3,.82),new THREE.MeshBasicMaterial({map:tex,transparent:true}));mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.02,z);scene.add(mesh)}
 // Room dividers and department zones
 box(22,2.5,.18,0,1.15,-7.5,0x344a37);box(.18,2.5,15,-11,1.15,0,0x344a37);box(.18,2.5,15,11,1.15,0,0x344a37);
