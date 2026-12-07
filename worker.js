@@ -187,7 +187,7 @@ async function runDailyMarketingRoutine(env) {
       messages: [
         {
           role: "system",
-          content: "You are Mia, Marketing Manager of Pahingahan Staycation. Create a concise daily organic-growth operations report in natural Filipino/Taglish. Prioritize Tanay, Rizal staycation cabins, private pool villas, and family getaway audiences plus ethical follow-to-follow discovery. Use only the database summaries supplied. Use the supplied prospect-search summary if present, but clearly say results are public-web discoveries and need owner review. Never claim to have contacted anyone, verified private group content, or checked follower counts. If no prospects are supplied, say no public prospects were saved today. Never invent group names, page names, URLs, follower counts, engagement metrics, or campaign results. No scraping, auto-joining, auto-following, mass messaging, fake followers, or spam. Include: (1) what the recorded data says, (2) today's practical group-research actions, (3) today's relevant-page/follow-to-follow actions, (4) one measurable KPI, and (5) a clear note of what requires owner review. Keep it actionable and under 300 words."
+          content: "You are Mia, Marketing Manager of Pahingahan Staycation. Create a concise daily organic-growth operations report in natural Filipino/Taglish. Keep two research tracks separate: (A) client and Facebook group research must be exclusively about Tanay, Rizal staycation cabins, private pool villas, and Tanay family getaways; (B) ethical follow-to-follow/page-growth discovery may target relevant public Facebook Pages and creators anywhere in the Philippines or abroad, not only Tanay. Never treat a nationwide page-growth result as a Tanay booking lead. Clearly label each track. Use only the database summaries supplied. Use the supplied prospect-search summary if present, but clearly say results are public-web discoveries and need owner review. Never claim to have contacted anyone, verified private group content, or checked follower counts. If no prospects are supplied, say no public prospects were saved today. Never invent group names, page names, URLs, follower counts, engagement metrics, or campaign results. No scraping, auto-joining, auto-following, mass messaging, fake followers, or spam. Include: (1) what the recorded data says, (2) today's practical group-research actions, (3) today's relevant-page/follow-to-follow actions, (4) one measurable KPI, and (5) a clear note of what requires owner review. Keep it actionable and under 300 words."
         },
         {
           role: "user",
@@ -256,14 +256,22 @@ async function runMiaProspectSearch(env) {
     const existing = await env.DB.prepare("SELECT query_count FROM marketing_search_runs WHERE search_date = ?").bind(day).first();
     let used = Number(existing && existing.query_count) || 0;
     if (used >= 2) return;
+    // Track A: Tanay-only groups and booking-intent posts.
     const tanayPriorityQuery = "site:facebook.com/groups Tanay Rizal staycation cabin private pool villa family getaway";
-    const rotatingQueries = [
+    const tanayRotatingQueries = [
       "site:facebook.com/groups Tanay Rizal cabin staycation mountain view sea of clouds",
       "site:facebook.com/groups Tanay Rizal private pool villa family staycation",
-      "site:facebook.com Tanay Rizal family getaway cabin staycation booking"
+      "site:facebook.com/groups Tanay Rizal family outing overnight cabin booking"
+    ];
+    // Track B: follow-to-follow/page-growth discovery is intentionally location-independent.
+    // Search public pages/creators relevant to travel, family outings, camping, and staycations.
+    const followToFollowQueries = [
+      "site:facebook.com Philippines travel family outing camping staycation public page",
+      "site:facebook.com Philippines travel content creator family getaway outdoor adventure page",
+      "site:facebook.com Philippines staycation travel lifestyle public Facebook page"
     ];
     const dayNumber = Math.floor(new Date(day + "T00:00:00+08:00").getTime() / 86400000);
-    const selected = [tanayPriorityQuery, rotatingQueries[dayNumber % rotatingQueries.length]];
+    const selected = [tanayPriorityQuery, followToFollowQueries[dayNumber % followToFollowQueries.length]];
     await env.DB.prepare("INSERT INTO marketing_search_runs (search_date, query_count, credits_used, status) VALUES (?, 0, 0, 'running') ON CONFLICT(search_date) DO NOTHING").bind(day).run();
     for (const query of selected) {
       const reservation = await env.DB.prepare("UPDATE marketing_search_runs SET query_count = query_count + 1, status = 'running', updated_at = CURRENT_TIMESTAMP WHERE search_date = ? AND query_count < 2").bind(day).run();
@@ -287,11 +295,14 @@ async function runMiaProspectSearch(env) {
           const snippet = String(item.content || "").slice(0, 1800);
           const path = parsed.pathname.toLowerCase();
           const combined = (title + " " + snippet).toLowerCase();
+          const isFacebookGroup = path.includes("/groups/");
+          // Keep ALL group/client research strictly Tanay-related. Non-Tanay results are discarded.
+          if (isFacebookGroup && !/\btanay\b/i.test(combined + " " + url)) continue;
           const buyerIntent = /\b(looking for|lf|need|recommend|suggest|where can i|any suggestion|any recommendations|may alam ba|saan may|hanap ko|naghahanap)\b/i.test(combined);
-          // Only specific public posts with buyer-intent wording qualify as client prospects.
-          // Generic group landing pages and Pages remain research results, not message targets.
+          // A booking lead must be a specific public post, have buyer intent, and mention Tanay.
           const isSpecificPost = /\/groups\/[^/]+\/(posts|permalink)\/[^/]+|\/posts\/[^/]+/i.test(parsed.pathname);
-          const type = buyerIntent && isSpecificPost ? "client" : (path.includes("/groups/") ? "group" : "page");
+          const tanayRelated = /\btanay\b/i.test(combined + " " + url);
+          const type = buyerIntent && isSpecificPost && tanayRelated ? "client" : (isFacebookGroup ? "group" : "page");
           await env.DB.prepare("INSERT INTO marketing_prospects (prospect_type, title, url, snippet, source_query) VALUES (?, ?, ?, ?, ?) ON CONFLICT(url) DO UPDATE SET title = excluded.title, snippet = excluded.snippet, source_query = excluded.source_query, updated_at = CURRENT_TIMESTAMP").bind(type, title, url, snippet, query).run();
           if (type === "client") {
             const saved = await env.DB.prepare("SELECT id FROM marketing_prospects WHERE url = ?").bind(url).first();
@@ -303,7 +314,7 @@ async function runMiaProspectSearch(env) {
         console.error("Mia Tavily search failed:", error && error.message);
       }
     }
-    await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Daily public prospect search", "Mia attempted up to 2 basic public-web searches focused on Tanay, Rizal staycation cabins and family villas. Only publicly indexed Facebook URLs are saved; all results require owner review.").run();
+    await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Daily public prospect search", "Mia used up to 2 basic public-web searches: one for Tanay-only Facebook groups/booking leads and one location-independent search for relevant follow-to-follow Pages/creators. Non-Tanay groups are discarded; nationwide page-growth results are not treated as booking leads. Only publicly indexed Facebook URLs are saved; all results require owner review.").run();
   } catch (error) {
     console.error("Mia prospect search routine failed:", error && error.message);
   }
