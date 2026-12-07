@@ -299,10 +299,18 @@ function makeAgent(name,role,color,x,z,task,route){
  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.48,5,10),shirt);torso.position.y=1.08;torso.castShadow=true;g.add(torso);
  const neck=cyl(.085,.09,.15,skin,0,1.43,0,g);const head=new THREE.Mesh(new THREE.SphereGeometry(.22,20,16),skin);head.position.y=1.64;g.add(head);
  const cap=new THREE.Mesh(new THREE.SphereGeometry(.23,20,12,0,Math.PI*2,0,Math.PI/2),hair);cap.position.y=1.72;g.add(cap);
+ const fringe=new THREE.Mesh(new THREE.SphereGeometry(.19,14,8,0,Math.PI,0,Math.PI/2),hair);fringe.scale.set(1,.48,.72);fringe.position.set(0,1.76,.105);g.add(fringe);
  for(const dx of [-.075,.075]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.018,8,8),new THREE.MeshBasicMaterial({color:0x171512}));eye.position.set(dx,1.65,.2);g.add(eye)}
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),skin);nose.scale.set(.72,.85,.7);nose.position.set(0,1.605,.218);g.add(nose);
+ const smile=new THREE.Mesh(new THREE.BoxGeometry(.075,.012,.012),new THREE.MeshBasicMaterial({color:0x75483c}));smile.position.set(0,1.545,.205);g.add(smile);
+ for(const dx of [-.225,.225]){const ear=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),skin);ear.position.set(dx,1.63,0);g.add(ear)}
+ const collar=new THREE.Mesh(new THREE.ConeGeometry(.105,.16,4),cream);collar.position.set(0,1.39,.205);collar.rotation.x=Math.PI;g.add(collar);
+ const tie=new THREE.Mesh(new THREE.BoxGeometry(.065,.28,.035),material(0x293d55));tie.position.set(0,1.17,.255);g.add(tie);
+ const badge=cube(.12,.16,.035,cream,.17,1.12,.255,g);
+ const badgeDot=new THREE.Mesh(new THREE.CircleGeometry(.025,10),green);badgeDot.position.set(.17,1.15,.278);g.add(badgeDot);
  const arms=[],legs=[];
- for(const dx of [-.31,.31]){const arm=new THREE.Group();arm.position.set(dx,1.3,0);const a=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.34,4,8),shirt);a.position.y=-.2;arm.add(a);const hand=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),skin);hand.position.y=-.42;arm.add(hand);g.add(arm);arms.push(arm)}
- for(const dx of [-.13,.13]){const leg=new THREE.Group();leg.position.set(dx,.58,0);const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.38,4,8),pants);thigh.position.y=-.22;leg.add(thigh);const foot=cube(.16,.11,.26,shoe,0,-.45,.06,leg);g.add(leg);legs.push(leg)}
+ for(const dx of [-.31,.31]){const arm=new THREE.Group();arm.position.set(dx,1.3,0);const a=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.34,4,8),shirt);a.position.y=-.2;arm.add(a);const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.073,.073,.075,10),cream);cuff.position.y=-.37;arm.add(cuff);const hand=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),skin);hand.position.y=-.44;arm.add(hand);g.add(arm);arms.push(arm)}
+ for(const dx of [-.13,.13]){const leg=new THREE.Group();leg.position.set(dx,.58,0);const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.38,4,8),pants);thigh.position.y=-.22;leg.add(thigh);const sock=new THREE.Mesh(new THREE.CylinderGeometry(.075,.08,.12,10),cream);sock.position.y=-.39;leg.add(sock);const foot=cube(.17,.12,.3,shoe,0,-.49,.09,leg);g.add(leg);legs.push(leg)}
  cube(.13,.18,.035,cream,0,1.12,.26,g);cube(.07,.035,.02,green,0,1.15,.282,g);
  g.position.set(x,0,z);g.userData={name,role,task,home:new THREE.Vector3(x,0,z),route:route.map(p=>new THREE.Vector3(p[0],0,p[1])),target:0,arms,legs,torso,head,phase:Math.random()*5,walk:true};scene.add(g);return g
 }
