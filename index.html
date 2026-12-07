@@ -420,7 +420,23 @@ setMode(false);animate();
 </script>
 <script>
 (()=>{
-const groups=[]; // Only owner-confirmed Rizal/Tanay groups already joined by the Page will be added here.
+const groups=[
+      { name: "Approved Tanay/Rizal Group 1", url: "https://www.facebook.com/share/g/1CVibQErTd/" },
+      { name: "Approved Tanay/Rizal Group 2", url: "https://www.facebook.com/share/g/1JNj8fkrVc/" },
+      { name: "Approved Tanay/Rizal Group 3", url: "https://www.facebook.com/share/g/1EzWTLZTBB/" },
+      { name: "Approved Tanay/Rizal Group 4", url: "https://www.facebook.com/share/g/1D3m8weVVe/" },
+      { name: "Approved Tanay/Rizal Group 5", url: "https://www.facebook.com/share/g/1A4zjL5orB/" },
+      { name: "Approved Tanay/Rizal Group 6", url: "https://www.facebook.com/share/g/1EQj1qavwb/" },
+      { name: "Approved Tanay/Rizal Group 7", url: "https://www.facebook.com/share/g/18d3xqa9B6/" },
+      { name: "Approved Tanay/Rizal Group 8", url: "https://www.facebook.com/share/g/1KQFV4iJfc/" },
+      { name: "Approved Tanay/Rizal Group 9", url: "https://www.facebook.com/share/g/1MR31f43JZ/" },
+      { name: "Approved Tanay/Rizal Group 10", url: "https://www.facebook.com/share/g/1Fmw4RPyMa/" },
+      { name: "Approved Tanay/Rizal Group 11", url: "https://www.facebook.com/share/g/1TCvqyiJiS/" },
+      { name: "Approved Tanay/Rizal Group 12", url: "https://www.facebook.com/share/g/1FeuHbKR5b/" },
+      { name: "Approved Tanay/Rizal Group 13", url: "https://www.facebook.com/share/g/1JL754DURp/" },
+      { name: "Approved Tanay/Rizal Group 14", url: "https://www.facebook.com/share/g/1LygB3tiBy/" },
+      { name: "Approved Tanay/Rizal Group 15", url: "https://www.facebook.com/share/g/1AThxNXMj8/" }
+]; // Owner-supplied Facebook Groups already joined by the Page; duplicate links removed.
 const $=id=>document.getElementById(id), storeKey="pahingahan_client_hunt_leads_v1";
 let leads=[];try{leads=JSON.parse(localStorage.getItem(storeKey)||"[]")}catch(e){}
 let currentDraft="";

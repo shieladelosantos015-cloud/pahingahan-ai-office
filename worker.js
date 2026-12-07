@@ -256,10 +256,26 @@ async function runMiaProspectSearch(env) {
     const existing = await env.DB.prepare("SELECT query_count FROM marketing_search_runs WHERE search_date = ?").bind(day).first();
     let used = Number(existing && existing.query_count) || 0;
     if (used >= 2) return;
-    // Track A: Only search owner-approved Tanay/Rizal Facebook Groups already joined by the Page.
-    // Keep this empty until the owner supplies the exact group links; never fall back to broad group search.
-    const approvedTanayGroupPathTokens = [];
-    const tanayPriorityQuery = "site:facebook.com/groups Tanay Rizal staycation cabin private pool villa family getaway";
+    // Track A: Owner-supplied Facebook Groups already joined by the Page.
+    // These 15 unique share links are used as seed references for Tanay/Rizal group research.
+    const approvedTanayGroupLinks = [
+      { name: "Approved Tanay/Rizal Group 1", url: "https://www.facebook.com/share/g/1CVibQErTd/" },
+      { name: "Approved Tanay/Rizal Group 2", url: "https://www.facebook.com/share/g/1JNj8fkrVc/" },
+      { name: "Approved Tanay/Rizal Group 3", url: "https://www.facebook.com/share/g/1EzWTLZTBB/" },
+      { name: "Approved Tanay/Rizal Group 4", url: "https://www.facebook.com/share/g/1D3m8weVVe/" },
+      { name: "Approved Tanay/Rizal Group 5", url: "https://www.facebook.com/share/g/1A4zjL5orB/" },
+      { name: "Approved Tanay/Rizal Group 6", url: "https://www.facebook.com/share/g/1EQj1qavwb/" },
+      { name: "Approved Tanay/Rizal Group 7", url: "https://www.facebook.com/share/g/18d3xqa9B6/" },
+      { name: "Approved Tanay/Rizal Group 8", url: "https://www.facebook.com/share/g/1KQFV4iJfc/" },
+      { name: "Approved Tanay/Rizal Group 9", url: "https://www.facebook.com/share/g/1MR31f43JZ/" },
+      { name: "Approved Tanay/Rizal Group 10", url: "https://www.facebook.com/share/g/1Fmw4RPyMa/" },
+      { name: "Approved Tanay/Rizal Group 11", url: "https://www.facebook.com/share/g/1TCvqyiJiS/" },
+      { name: "Approved Tanay/Rizal Group 12", url: "https://www.facebook.com/share/g/1FeuHbKR5b/" },
+      { name: "Approved Tanay/Rizal Group 13", url: "https://www.facebook.com/share/g/1JL754DURp/" },
+      { name: "Approved Tanay/Rizal Group 14", url: "https://www.facebook.com/share/g/1LygB3tiBy/" },
+      { name: "Approved Tanay/Rizal Group 15", url: "https://www.facebook.com/share/g/1AThxNXMj8/" }
+    ];
+    const tanayPriorityQuery = "site:facebook.com/groups Tanay Rizal staycation cabin private pool villa family getaway " + approvedTanayGroupLinks.map(group => '"' + group.url + '"').join(" ");
     const tanayRotatingQueries = [
       "site:facebook.com/groups Tanay Rizal cabin staycation mountain view sea of clouds",
       "site:facebook.com/groups Tanay Rizal private pool villa family staycation",
@@ -274,7 +290,7 @@ async function runMiaProspectSearch(env) {
     ];
     const dayNumber = Math.floor(new Date(day + "T00:00:00+08:00").getTime() / 86400000);
     const selected = [
-      ...(approvedTanayGroupPathTokens.length ? [tanayPriorityQuery] : []),
+      ...(approvedTanayGroupLinks.length ? [tanayPriorityQuery] : []),
       followToFollowQueries[dayNumber % followToFollowQueries.length]
     ];
     await env.DB.prepare("INSERT INTO marketing_search_runs (search_date, query_count, credits_used, status) VALUES (?, 0, 0, 'running') ON CONFLICT(search_date) DO NOTHING").bind(day).run();
@@ -320,7 +336,8 @@ async function runMiaProspectSearch(env) {
       }
     }
     await createFollowToFollowPostDraft(env, day);
-    await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Daily public prospect search", "Mia used up to 2 basic public-web searches: Tanay/Rizal group research runs only when owner-approved group links already joined by the Page are configured; otherwise group research stays paused. A separate location-independent search finds relevant follow-to-follow Pages/creators nationwide. Nationwide page-growth results are saved as page-growth prospects, never booking leads. A daily organic follow-to-follow community post draft is generated into the approval queue; no automatic following, mass messaging, or paid spend.").run();
+    await createDailyPropertyPromoDraft(env, day);
+    await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Daily public prospect search", "Mia used up to 2 basic public-web searches: Tanay/Rizal group research is seeded by the 15 owner-supplied group links; a separate location-independent search finds relevant follow-to-follow Pages/creators nationwide. Nationwide page-growth results are saved as page-growth prospects, never booking leads. Mia also creates a daily property-specific promotional post for one of the three active Tanay properties, plus the existing follow-to-follow community post; both are saved for owner approval. No automatic following, mass messaging, or paid spend.").run();
   } catch (error) {
     console.error("Mia prospect search routine failed:", error && error.message);
   }
@@ -985,6 +1002,77 @@ async function callGoogleCalendar(env, payload) {
     throw new Error("Google Calendar request failed with HTTP " + response.status + ".");
   }
   return result;
+}
+
+async function createDailyPropertyPromoDraft(env, day) {
+  if (!env.DB || !env.AI || typeof env.AI.run !== "function") return { created: false, reason: "AI binding unavailable" };
+  await ensureMarketingPostsTable(env);
+  const propertyKeys = ["cabin1", "cabin2", "property1"];
+  const dayNumber = Math.floor(new Date(day + "T00:00:00+08:00").getTime() / 86400000);
+  const property = PAHINGAHAN_PROPERTIES[propertyKeys[dayNumber % propertyKeys.length]];
+  if (!property) return { created: false, reason: "property not found" };
+  const brief = "DAILY PROPERTY PROMO | " + day + " | " + property.key;
+  const existing = await env.DB.prepare("SELECT id FROM marketing_posts WHERE brief = ? LIMIT 1").bind(brief).first();
+  if (existing) return { created: false, post_id: existing.id, reason: "already generated today" };
+
+  const facts = {
+    property_name: property.name,
+    published_price: property.priceLabel,
+    capacity: property.maxGuests ? "Up to " + property.maxGuests + " guests" : null,
+    location: property.location || "Tanay, Rizal",
+    confirmed_amenities: property.key === "property1"
+      ? property.amenities.filter(item => !["free breakfast", "special setup and complimentary freebies"].includes(item))
+      : property.amenities,
+    notes: property.key === "property1"
+      ? property.notes.filter(item => !/pet-friendly/i.test(item))
+      : property.notes,
+    booking_policy: "50% downpayment to reserve or full payment accepted. Owner personally provides payment details, verifies payment, and gives final confirmation.",
+    availability_rule: "Never claim a date is available. Ask guests to message the Page with their preferred date and number of guests so the owner can verify."
+  };
+
+  const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
+    messages: [
+      {
+        role: "system",
+        content: "You are Mia, Marketing Manager of Pahingahan Staycation. Write one polished, engaging Filipino/Taglish Facebook Page promotional caption for the exact supplied Pahingahan property. Use ONLY the supplied facts; do not combine properties or borrow amenities, rates, capacities, schedules, addresses, or policies from another property. State the supplied price clearly. Do not invent discounts, availability, check-in/out times, location details, inclusions, or amenities. Mention the 50% reservation downpayment and that guests should message the Page with date and guest count for owner verification. Keep it warm, natural, concise, and ready to publish. Add 3-5 relevant hashtags. Return only the caption."
+      },
+      {
+        role: "user",
+        content: "Create today's property-specific promotional post using only this verified property data:\n" + JSON.stringify(facts)
+      }
+    ],
+    max_tokens: 420,
+    temperature: 0.65
+  });
+
+  function readGeneratedText(value, depth = 0) {
+    if (depth > 6 || value == null) return "";
+    if (typeof value === "string") return value.trim();
+    if (typeof value === "object") {
+      for (const key of ["response", "generated_text", "text", "output", "content", "result"]) {
+        if (value[key] !== undefined) {
+          const found = readGeneratedText(value[key], depth + 1);
+          if (found) return found;
+        }
+      }
+      for (const nested of Object.values(value)) {
+        const found = readGeneratedText(nested, depth + 1);
+        if (found) return found;
+      }
+    }
+    return "";
+  }
+
+  const caption = readGeneratedText(result);
+  if (!caption) throw new Error("Mia could not generate the daily property promotional caption.");
+  const saved = await env.DB.prepare("INSERT INTO marketing_posts (brief, caption, status) VALUES (?, ?, 'pending_approval')").bind(brief, caption).run();
+  const postId = saved.meta && saved.meta.last_row_id || null;
+  await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind(
+    "Marketing Department",
+    "Daily property promo draft generated",
+    "Mia generated a property-specific Page caption for " + property.name + " and saved it to the owner approval queue as post #" + (postId || "pending") + ". No availability or automatic publishing was claimed."
+  ).run();
+  return { created: true, post_id: postId, property_key: property.key };
 }
 
 async function createFollowToFollowPostDraft(env, day) {
