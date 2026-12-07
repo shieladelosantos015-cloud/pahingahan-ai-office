@@ -1139,7 +1139,11 @@ async function createFollowToFollowPostDraft(env, day) {
 }
 
 async function ensureMarketingPostsTable(env) {
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS marketing_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, brief TEXT NOT NULL, caption TEXT NOT NULL, image_url TEXT, status TEXT NOT NULL DEFAULT 'pending_approval', facebook_post_id TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, published_at TEXT)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS marketing_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, brief TEXT NOT NULL, caption TEXT NOT NULL, image_url TEXT, status TEXT NOT NULL DEFAULT 'pending_approval', facebook_post_id TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, published_at TEXT, image_data TEXT, image_mime TEXT)").run();
+  const columns = await env.DB.prepare("PRAGMA table_info(marketing_posts)").all();
+  const names = new Set((columns.results || []).map(column => column.name));
+  if (!names.has("image_data")) await env.DB.prepare("ALTER TABLE marketing_posts ADD COLUMN image_data TEXT").run();
+  if (!names.has("image_mime")) await env.DB.prepare("ALTER TABLE marketing_posts ADD COLUMN image_mime TEXT").run();
 }
 
 async function handleOfficeApi(request, env) {
@@ -1264,9 +1268,35 @@ async function handleOfficeApi(request, env) {
       return json({ ok: true, prospect_id: prospectId, status, handoff });
     }
 
+    const postImageMatch = path.match(/^\/api\/office\/marketing\/posts\/(\d+)\/image$/);
+    if (postImageMatch && request.method === "POST") {
+      await ensureMarketingPostsTable(env);
+      const postId = Number(postImageMatch[1]);
+      const post = await env.DB.prepare("SELECT id, status FROM marketing_posts WHERE id = ?").bind(postId).first();
+      if (!post) return json({ error: "Post draft not found." }, 404);
+      if (post.status !== "pending_approval") return json({ error: "Only pending drafts can receive a generated graphic." }, 409);
+      const body = await request.json();
+      const dataUrl = String(body.image_data || "");
+      const match = dataUrl.match(/^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/);
+      if (!match || match[2].length > 800000) return json({ error: "Generated graphic must be a JPEG or PNG under the allowed size." }, 400);
+      try { atob(match[2]); } catch { return json({ error: "Generated graphic data is invalid." }, 400); }
+      const mime = match[1] === "png" ? "image/png" : "image/jpeg";
+      await env.DB.prepare("UPDATE marketing_posts SET image_data = ?, image_mime = ?, image_url = NULL WHERE id = ?").bind(match[2], mime, postId).run();
+      return json({ ok: true, post_id: postId, has_generated_image: true });
+    }
+    if (postImageMatch && request.method === "GET") {
+      await ensureMarketingPostsTable(env);
+      const postId = Number(postImageMatch[1]);
+      const post = await env.DB.prepare("SELECT image_data, image_mime FROM marketing_posts WHERE id = ?").bind(postId).first();
+      if (!post || !post.image_data) return json({ error: "Generated graphic not found." }, 404);
+      const binary = atob(post.image_data);
+      const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+      return new Response(bytes, { status: 200, headers: { ...cors, "Content-Type": post.image_mime || "image/jpeg", "Cache-Control": "private, max-age=300" } });
+    }
+
     if (request.method === "GET" && path === "/api/office/marketing/posts") {
       await ensureMarketingPostsTable(env);
-      const posts = await env.DB.prepare("SELECT * FROM marketing_posts ORDER BY id DESC LIMIT 50").all();
+      const posts = await env.DB.prepare("SELECT id, brief, caption, image_url, status, facebook_post_id, created_at, published_at, CASE WHEN image_data IS NOT NULL THEN 1 ELSE 0 END AS has_generated_image FROM marketing_posts ORDER BY id DESC LIMIT 12").all();
       return json({ ok: true, posts: posts.results || [] });
     }
 
@@ -1347,7 +1377,20 @@ function getMarketingPostFacts(propertyKey) {
       const saved = await env.DB.prepare("INSERT INTO marketing_posts (brief, caption, image_url, status) VALUES (?, ?, ?, 'pending_approval')").bind(brief + " | PROPERTY: " + propertyKey, caption.slice(0, 5000), imageUrl || null).run();
       const id = saved.meta && saved.meta.last_row_id;
       await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Facebook post draft created", "Draft #" + id + " is waiting for owner approval.").run();
-      return json({ ok: true, post: await env.DB.prepare("SELECT * FROM marketing_posts WHERE id = ?").bind(id).first() }, 201);
+      return json({
+        ok: true,
+        post: await env.DB.prepare("SELECT id, brief, caption, image_url, status, facebook_post_id, created_at, published_at FROM marketing_posts WHERE id = ?").bind(id).first(),
+        graphic_data: {
+          property_name: propertyFacts.property_name,
+          price: propertyFacts.price,
+          maximum_capacity: propertyFacts.maximum_capacity,
+          additional_guest_rate: propertyFacts.additional_guest_rate,
+          location: propertyFacts.location,
+          amenities: propertyFacts.confirmed_amenities.slice(0, 8),
+          children_policy: propertyFacts.children_policy,
+          booking_policy: propertyFacts.booking_policy
+        }
+      }, 201);
     }
 
     if (request.method === "POST" && /^\/api\/office\/marketing\/posts\/\d+\/reject$/.test(path)) {
@@ -1368,12 +1411,24 @@ function getMarketingPostFacts(propertyKey) {
       if (!post) return json({ error: "Post draft not found." }, 404);
       if (post.status !== "pending_approval") return json({ error: "Only pending drafts can be approved and published." }, 409);
       if (!env.PAGE_ACCESS_TOKEN) return json({ error: "PAGE_ACCESS_TOKEN secret is missing." }, 503);
-      const graphUrl = "https://graph.facebook.com/" + GRAPH_API_VERSION + "/me/" + (post.image_url ? "photos" : "feed");
-      const params = new URLSearchParams();
-      params.set(post.image_url ? "caption" : "message", post.caption);
-      if (post.image_url) params.set("url", post.image_url);
-      params.set("access_token", env.PAGE_ACCESS_TOKEN);
-      const response = await fetch(graphUrl, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: params.toString() });
+      const hasGraphic = Boolean(post.image_data);
+      const graphUrl = "https://graph.facebook.com/" + GRAPH_API_VERSION + "/me/" + (post.image_url || hasGraphic ? "photos" : "feed");
+      let response;
+      if (hasGraphic && !post.image_url) {
+        const binary = atob(post.image_data);
+        const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+        const form = new FormData();
+        form.set("caption", post.caption);
+        form.set("source", new Blob([bytes], { type: post.image_mime || "image/jpeg" }), "pahingahan-amenities.jpg");
+        form.set("access_token", env.PAGE_ACCESS_TOKEN);
+        response = await fetch(graphUrl, { method: "POST", body: form });
+      } else {
+        const params = new URLSearchParams();
+        params.set(post.image_url ? "caption" : "message", post.caption);
+        if (post.image_url) params.set("url", post.image_url);
+        params.set("access_token", env.PAGE_ACCESS_TOKEN);
+        response = await fetch(graphUrl, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: params.toString() });
+      }
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.error) {
         const detail = result.error && result.error.message ? result.error.message : "Meta Graph API publishing failed. Check Page publishing permissions and token.";
