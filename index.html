@@ -192,14 +192,10 @@ button:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px
  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><div class="eyebrow">PAHINGAHAN · CLIENT HUNTING</div><h2>Lead Finder & Reply Desk</h2></div><button id="huntClose">CLOSE ✕</button></div>
  <p>Assisted prospecting workspace. Ilagay ang public post details o inquiry na ikaw mismo ang may access. Gumagawa ito ng draft reply at lead record sa browser na ito.</p>
  <div class="huntNotice">Hindi nito awtomatikong sini-scan ang Facebook Groups o nagpapadala ng messages. Ang “Approve” ay internal approval lamang; ikaw ang magko-copy at magpapadala sa Facebook.</div>
- <h3>🎯 FACEBOOK GROUPS · PRIORITY</h3>
- <p>Unahin ang groups kung saan naghahanap ang mga tao ng staycation, Tagaytay getaway, family outing, at weekend accommodation. Open the group, review its rules, and save only relevant communities.</p>
+ <h3>🎯 APPROVED FACEBOOK GROUPS · RIZAL / TANAY ONLY</h3>
+ <p>Dito lang dapat mag-research si Mia ng booking prospects: mga Rizal/Tanay staycation groups na sinalihan na mismo ng Pahingahan Staycation Page. Huwag magdagdag ng Fairview, QC, Metro Manila o Tagaytay groups.</p>
  <div id="groupList"></div>
- <div class="huntNotice">Group discovery shortcuts lang ito. Hindi awtomatikong sumasali, nagbabasa ng private posts, o nagpo-post si Mia. Ikaw ang magre-review ng group rules at magde-decide kung sasali o magpo-promote.</div>
- <div class="huntItem"><span><b>Staycation / resort recommendations · Philippines</b><br><small>Search public Facebook Groups</small></span><a href="https://www.facebook.com/search/groups/?q=staycation%20resort%20recommendations%20Philippines" target="_blank" rel="noopener">SEARCH GROUPS ↗</a></div>
- <div class="huntItem"><span><b>Tagaytay travel and staycation</b><br><small>People planning Tagaytay trips and overnight stays</small></span><a href="https://www.facebook.com/search/groups/?q=Tagaytay%20travel%20staycation" target="_blank" rel="noopener">SEARCH GROUPS ↗</a></div>
- <div class="huntItem"><span><b>Metro Manila staycation seekers</b><br><small>Nearby audience for weekend getaways</small></span><a href="https://www.facebook.com/search/groups/?q=Metro%20Manila%20staycation" target="_blank" rel="noopener">SEARCH GROUPS ↗</a></div>
- <div class="huntItem"><span><b>Travel, family outing and barkada trips</b><br><small>Relevant communities for leisure and group trips</small></span><a href="https://www.facebook.com/search/groups/?q=Philippines%20travel%20family%20outing%20barkada" target="_blank" rel="noopener">SEARCH GROUPS ↗</a></div>
+ <div class="huntNotice">Walang automatic group joining, private-post access, posting o messaging. Owner-provided group links lang ang ililista rito.</div>
  <h3 style="color:var(--gold);margin-top:14px">＋ SAVE A GROUP TO REVIEW</h3>
  <div class="huntGrid">
   <label class="huntField">Facebook Group name<input id="huntGroupName" maxlength="140" placeholder="Group name"></label>
@@ -214,14 +210,11 @@ button:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px
  <div class="huntNotice">Search links lang ito—hindi awtomatikong kumukuha ng posts o nagbabasa ng private/group-only content. Sundin ang rules ng bawat platform at makipag-ugnayan lamang kung angkop at pinapayagan.</div>
  <section id="miaLiveProspects" style="margin:16px 0;padding:13px;border:1px solid #718365;border-radius:12px;background:#101d15">
   <h3 style="color:var(--gold);margin:0 0 7px">🤖 MIA · LIVE PUBLIC PROSPECTS</h3>
-  <p>Automated public-web discovery · Fairview first, then Quezon City and Tagaytay. Maximum 2 basic searches per Philippine day. Results are suggestions only and require human review.</p>
+  <p>Automated discovery · Tanay/Rizal only for booking groups and client leads. Follow-to-follow Page discovery may be nationwide. Maximum 2 searches per Philippine day.</p>
   <div id="miaSearchUsage" class="huntNotice">Search usage will appear when the Office connects.</div>
   <div id="miaProspectList"><p>Connect to the Office to load saved public results.</p></div>
  </section>
- <div class="huntItem"><span><b>Staycation seekers · Quezon City</b><br><small>Public web results mentioning QC staycation requests</small></span><a href="https://www.google.com/search?q=site%3Afacebook.com%2Fgroups+%22looking+for+staycation%22+%22Quezon+City%22" target="_blank" rel="noopener">SEARCH ↗</a></div>
- <div class="huntItem"><span><b>Staycation recommendations · Metro Manila</b><br><small>People asking for recommendations</small></span><a href="https://www.google.com/search?q=site%3Afacebook.com+staycation+recommendations+%22Metro+Manila%22" target="_blank" rel="noopener">SEARCH ↗</a></div>
- <div class="huntItem"><span><b>Affordable staycation · QC / Manila</b><br><small>Budget-conscious public inquiries</small></span><a href="https://www.google.com/search?q=site%3Afacebook.com+%22affordable+staycation%22+Quezon+City+OR+Manila" target="_blank" rel="noopener">SEARCH ↗</a></div>
- <div class="huntItem"><span><b>Staycation this weekend</b><br><small>Recent public requests for weekend stays</small></span><a href="https://www.google.com/search?q=site%3Afacebook.com+%22staycation%22+%22this+weekend%22+Philippines" target="_blank" rel="noopener">SEARCH ↗</a></div>
+ <div class="huntNotice">Booking group/client research is limited to approved Rizal/Tanay Facebook Groups already joined by the Page. Add only those groups below. Nationwide Page discovery stays separate under Follow-to-Follow.</div>
  <section id="followExchange" style="margin:18px 0;padding:13px;border:1px solid #718365;border-radius:12px;background:#101d15">
   <h3 style="color:var(--gold);margin:0 0 7px">🤝 FOLLOW-TO-FOLLOW FINDER</h3>
   <p>Human-reviewed discovery of public Facebook Pages and page owners who openly invite mutual follows or page support. Search manually, check that the Page is relevant, then save it here. No auto-following, scraping, or unsolicited mass messages.</p>
@@ -427,24 +420,14 @@ setMode(false);animate();
 </script>
 <script>
 (()=>{
-const groups=[
-{name:"Stay Cation Quezon City / Metro Manila",url:"https://www.facebook.com/share/g/1EF6dNS5Un/"},
-{name:"Group #2 (name pending)",url:"https://www.facebook.com/share/g/1E2QRqXcRM/"},
-{name:"Group #3 (name pending)",url:"https://www.facebook.com/share/g/1CLmfRFCWV/"},
-{name:"Group #4 (name pending)",url:"https://www.facebook.com/share/g/1A9UrJ8GGT/"},
-{name:"Group #5 (name pending)",url:"https://www.facebook.com/share/g/1FjNni4Zpy/"},
-{name:"Group #6 (name pending)",url:"https://www.facebook.com/share/g/1HE89RmCcR/"},
-{name:"Group #7 (name pending)",url:"https://www.facebook.com/share/g/1F165wgm4j/"},
-{name:"Group #8 (name pending)",url:"https://www.facebook.com/share/g/1Q5JHT9VLo/"},
-{name:"Group #9 (name pending)",url:"https://www.facebook.com/share/g/1FHhBqFjjZ/"}
-];
+const groups=[]; // Only owner-confirmed Rizal/Tanay groups already joined by the Page will be added here.
 const $=id=>document.getElementById(id), storeKey="pahingahan_client_hunt_leads_v1";
 let leads=[];try{leads=JSON.parse(localStorage.getItem(storeKey)||"[]")}catch(e){}
 let currentDraft="";
 function persist(){localStorage.setItem(storeKey,JSON.stringify(leads));renderLeads()}
 function renderGroups(){
  $("groupList").innerHTML=groups.map((g,i)=>'<div class="huntItem"><span><b>#'+(i+1)+' '+g.name+'</b><br><small>Target Facebook group</small></span><a href="'+g.url+'" target="_blank" rel="noopener">OPEN GROUP ↗</a></div>').join("");
- $("leadGroup").innerHTML=groups.map((g,i)=>'<option value="'+i+'">#'+(i+1)+' '+g.name+'</option>').join("");
+ $("leadGroup").innerHTML=groups.length?groups.map((g,i)=>'<option value="'+i+'">#'+(i+1)+' '+g.name+'</option>').join(""):'<option value="">No approved Rizal/Tanay group added yet</option>';
 }
 function renderLeads(){
  $("leadList").innerHTML=leads.length?leads.slice().reverse().map((l,ri)=>{const i=leads.length-1-ri;return '<div class="huntItem"><span><b>'+(l.name||"Unnamed lead")+'</b><br><small>'+l.status+' · '+l.group+' · '+l.date+'</small><br><small>'+l.text.slice(0,150).replace(/</g,"&lt;")+'</small></span><span><button data-copy="'+i+'">COPY DRAFT</button> <button data-remove="'+i+'">DELETE</button></span></div>'}).join(""):'<p>No leads saved yet. Add a public inquiry to start.</p>';
@@ -510,6 +493,7 @@ let trackedGroups=[];try{trackedGroups=JSON.parse(localStorage.getItem(groupStor
 function saveTrackedGroups(){localStorage.setItem(groupStoreKey,JSON.stringify(trackedGroups));renderTrackedGroups()}
 function renderTrackedGroups(){
  const box=$("huntGroupTracker");if(!box)return;
+ trackedGroups=trackedGroups.filter(g=>!/(fairview|quezon city|\bqc\b|metro manila|tagaytay)/i.test((g.name||"")+" "+(g.url||"")) && !/(1EF6dNS5Un|1E2QRqXcRM|1CLmfRFCWV|1A9UrJ8GGT|1FjNni4Zpy|1HE89RmCcR|1F165wgm4j|1Q5JHT9VLo|1FHhBqFjjZ)/.test(g.url||""));
  box.innerHTML=trackedGroups.length?trackedGroups.slice().reverse().map((g,ri)=>{const i=trackedGroups.length-1-ri;return '<div class="huntItem"><span><b>'+escapeFollow(g.name)+'</b><br><small>'+escapeFollow(g.status)+' · '+escapeFollow(g.notes||"No notes")+'</small><br><a href="'+escapeFollow(g.url)+'" target="_blank" rel="noopener">OPEN GROUP ↗</a></span><span><button data-group-status="'+i+'">NEXT STATUS</button> <button data-group-delete="'+i+'">DELETE</button></span></div>'}).join(""):'<p>No groups saved yet. Search for relevant groups and add them here.</p>';
  box.querySelectorAll("[data-group-status]").forEach(b=>b.onclick=()=>{const g=trackedGroups[+b.dataset.groupStatus],states=["For review","Rules checked","Joined by owner","Promotion allowed","Not a fit"];g.status=states[(states.indexOf(g.status)+1)%states.length];saveTrackedGroups()});
  box.querySelectorAll("[data-group-delete]").forEach(b=>b.onclick=()=>{trackedGroups.splice(+b.dataset.groupDelete,1);saveTrackedGroups()});
@@ -772,7 +756,7 @@ list.addEventListener("click",async e=>{
    <div class="crewCard">
     <h3>MIA · FACEBOOK PROMOTIONAL POSTS</h3>
     <p class="crewMuted">Gagawa si Mia ng caption gamit ang existing Workers AI. Lahat ng draft ay mase-save sa D1 at kailangan ng approval mo bago i-publish.</p>
-    <label class="crewField">POST IDEA<textarea id="crewPostBrief" maxlength="1200" placeholder="Hal. Weekend staycation promo para sa Fairview unit; gamitin lamang ang verified details..."></textarea></label>
+    <label class="crewField">POST IDEA<textarea id="crewPostBrief" maxlength="1200" placeholder="Hal. Weekend staycation promo para sa Tanay cabin staycation; gamitin lamang ang verified details..."></textarea></label>
     <label class="crewField">PUBLIC HTTPS IMAGE URL (OPTIONAL)<input id="crewPostImage" type="url" placeholder="https://..."></label>
     <div class="crewActions"><button id="crewGeneratePost" class="gold">GENERATE DRAFT</button><button id="crewRefreshPosts">REFRESH QUEUE</button></div>
     <p id="crewPostStatus" class="crewStatus" aria-live="polite">Waiting for a post idea.</p>
