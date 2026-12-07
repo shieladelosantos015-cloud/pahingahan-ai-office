@@ -1436,6 +1436,11 @@ function getMarketingPostFacts(propertyKey) {
       if (post.status !== "pending_approval") return json({ error: "Only pending drafts can be approved and published." }, 409);
       if (!env.PAGE_ACCESS_TOKEN) return json({ error: "PAGE_ACCESS_TOKEN secret is missing." }, 503);
       const hasGraphic = Boolean(post.image_data);
+      if (!hasGraphic && !post.image_url) {
+        return json({
+          error: "Hindi muna puwedeng i-publish ang draft dahil walang saved amenities graphic. I-refresh ang Approval Desk at hintaying makumpirma na saved ang graphic bago mag-approve."
+        }, 409);
+      }
       const graphUrl = "https://graph.facebook.com/" + GRAPH_API_VERSION + "/me/" + (post.image_url || hasGraphic ? "photos" : "feed");
       let response;
       if (hasGraphic && !post.image_url) {
