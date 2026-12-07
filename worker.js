@@ -246,8 +246,19 @@ async function ensureMarketingProspectsTables(env) {
 }
 
 async function runMiaProspectSearch(env) {
-  if (!env.DB || !env.TAVILY_API_KEY) {
-    console.log("Mia prospect search skipped: D1 or TAVILY_API_KEY is missing.");
+  if (!env.DB) {
+    console.log("Mia routine skipped: D1 binding DB is missing.");
+    return;
+  }
+  if (!env.TAVILY_API_KEY) {
+    console.log("Mia public prospect research skipped: TAVILY_API_KEY is missing. Daily content drafts will still be generated.");
+    try {
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      await createFollowToFollowPostDraft(env, day);
+      await createDailyPropertyPromoDraft(env, day);
+    } catch (error) {
+      console.error("Mia daily post generation failed without Tavily:", error && error.message);
+    }
     return;
   }
   try {
