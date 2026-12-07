@@ -580,43 +580,22 @@ function wrapCanvasText(ctx,text,x,y,maxWidth,lineHeight,maxLines){
  return Math.min(lines.length,maxLines)*lineHeight;
 }
 function createMiaAmenitiesGraphic(data){
- const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1350;const ctx=canvas.getContext("2d");
- const bg=ctx.createLinearGradient(0,0,1080,1350);bg.addColorStop(0,"#102d26");bg.addColorStop(.58,"#234b3d");bg.addColorStop(1,"#0d211d");ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1350);
- ctx.fillStyle="rgba(221,190,119,.10)";ctx.beginPath();ctx.arc(900,190,250,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="rgba(230,201,135,.10)";ctx.beginPath();ctx.ellipse(170,520,260,120,-.25,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="rgba(255,250,240,.07)";ctx.beginPath();ctx.ellipse(860,620,340,170,.2,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="#e6c987";ctx.font="bold 32px Arial";ctx.fillText("PAHINGAHAN STAYCATION",72,92);
- ctx.fillStyle="#fffaf0";ctx.font="bold 64px Arial";wrapCanvasText(ctx,data.property_name,72,190,900,76,2);
- ctx.fillStyle="#e6c987";ctx.font="bold 26px Arial";ctx.fillText("AMENITY HIGHLIGHTS",72,350);
- roundedRect(ctx,68,400,944,180,28,"#f5efdf");ctx.fillStyle="#17372c";ctx.font="bold 54px Arial";wrapCanvasText(ctx,data.price,108,475,860,62,2);
- ctx.fillStyle="#416052";ctx.font="bold 27px Arial";ctx.fillText("MAX CAPACITY: "+data.maximum_capacity+" GUESTS",108,545);
- ctx.fillStyle="#fffaf0";ctx.font="bold 30px Arial";ctx.fillText("WHAT YOU'LL ENJOY",72,660);
- (data.amenities||[]).slice(0,6).forEach((item,index)=>{
-  const col=index%2,row=Math.floor(index/2),x=68+col*482,y=700+row*142;roundedRect(ctx,x,y,450,112,20,"rgba(255,250,240,.12)");
-  ctx.fillStyle="#e6c987";ctx.beginPath();ctx.arc(x+42,y+56,17,0,Math.PI*2);ctx.fill();ctx.fillStyle="#17372c";ctx.font="bold 22px Arial";ctx.fillText("✓",x+34,y+64);
-  ctx.fillStyle="#fffaf0";ctx.font="bold 27px Arial";wrapCanvasText(ctx,item,x+76,y+47,345,32,2);
- });
- ctx.fillStyle="#e6c987";ctx.font="bold 26px Arial";wrapCanvasText(ctx,String(data.location||"Tanay, Rizal").toUpperCase(),72,1165,920,32,2);
- ctx.fillStyle="#fffaf0";ctx.font="24px Arial";ctx.fillText("50% DOWNPAYMENT OR FULL PAYMENT ACCEPTED",72,1240);
- ctx.fillStyle="#e6c987";ctx.font="bold 32px Arial";ctx.fillText("MESSAGE US TO INQUIRE",72,1300);
- return canvas.toDataURL("image/jpeg",.84);
-}
-const miaImageUrls=new Map(),miaImageGenerating=new Set();
-async function ensureMiaPostGraphic(post){
- if(!post.graphic_data||post.has_generated_image||post.status!=="pending_approval"||miaImageGenerating.has(post.id))return;
- miaImageGenerating.add(post.id);
- try{
-  const image_data=createMiaAmenitiesGraphic(post.graphic_data);
-  await api("/api/office/marketing/posts/"+post.id+"/image","POST",{image_data});
-  const updated=await api("/api/office/marketing/posts");renderMiaPosts(updated.posts||[]);
- }catch(error){$("miaPostStatus").textContent="Could not prepare the graphic for POST #"+post.id+": "+error.message}
- finally{miaImageGenerating.delete(post.id)}
-}
-async function loadMiaPostImage(id,img){
- try{const key=connectedKey||keyInput.value.trim(),headers=new Headers();headers.set("X-Office-Key",toBase64Utf8(String(key||"")));
-  const res=await fetch(API+"/api/office/marketing/posts/"+id+"/image",{headers});if(!res.ok)throw new Error("Image unavailable");
-  const blob=await res.blob(),url=URL.createObjectURL(blob),previous=miaImageUrls.get(id);if(previous)URL.revokeObjectURL(previous);miaImageUrls.set(id,url);img.src=url;
- }catch{img.alt="Generated amenities graphic could not be loaded."}
+ const canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1500;
+ const ctx=canvas.getContext("2d");ctx.clearRect(0,0,1080,1500);
+ const ink="#17372c",gold="#b18a3b",muted="#52665b";
+ function line(y){ctx.strokeStyle=gold;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(72,y);ctx.lineTo(1008,y);ctx.stroke()}
+ ctx.textAlign="left";ctx.fillStyle=gold;ctx.font="bold 30px Arial";ctx.fillText("PAHINGAHAN STAYCATION",72,82);line(116);
+ ctx.fillStyle=ink;ctx.font="bold 68px Arial";const titleH=wrapCanvasText(ctx,String(data.property_name||"Staycation"),72,220,930,78,2);
+ const priceY=Math.max(340,245+titleH);ctx.fillStyle=gold;ctx.font="bold 58px Arial";wrapCanvasText(ctx,String(data.price||""),72,priceY,930,68,2);
+ ctx.fillStyle=muted;ctx.font="bold 30px Arial";ctx.fillText("UP TO "+String(data.maximum_capacity||"")+" GUESTS",72,priceY+82);
+ if(data.additional_guest_rate){ctx.font="26px Arial";ctx.fillText(String(data.additional_guest_rate),72,priceY+126)}
+ const headY=priceY+(data.additional_guest_rate?205:170);line(headY-42);ctx.fillStyle=gold;ctx.font="bold 30px Arial";ctx.fillText("AMENITIES & FEATURES",72,headY);
+ const items=(data.amenities||[]).slice(0,12);
+ items.forEach((item,n)=>{const col=Math.floor(n/6),row=n%6,x=72+col*480,y=headY+72+row*104;ctx.fillStyle=gold;ctx.font="bold 31px Arial";ctx.fillText("✓",x,y+5);ctx.fillStyle=ink;ctx.font="bold 26px Arial";wrapCanvasText(ctx,String(item),x+44,y,410,33,2)});
+ const bottom=headY+72+Math.max(3,Math.min(6,items.length))*104+16;line(bottom);ctx.fillStyle=ink;ctx.font="bold 28px Arial";wrapCanvasText(ctx,String(data.location||"Tanay, Rizal"),72,bottom+58,930,36,2);
+ let y=bottom+118;if(data.children_policy){ctx.fillStyle=muted;ctx.font="25px Arial";wrapCanvasText(ctx,String(data.children_policy),72,y,930,32,1);y+=48}
+ ctx.fillStyle=gold;ctx.font="bold 26px Arial";wrapCanvasText(ctx,"50% DOWNPAYMENT OR FULL PAYMENT ACCEPTED",72,y,930,34,1);ctx.fillStyle=ink;ctx.font="bold 32px Arial";ctx.fillText("MESSAGE US TO INQUIRE",72,y+68);
+ return canvas.toDataURL("image/png");
 }
 function showStatus(msg,good=false){status.textContent=msg;status.style.borderLeftColor=good?"#69c58b":"#e7bf70"}
 async function refresh(){
@@ -653,7 +632,7 @@ $("miaProspectList").addEventListener("click",async e=>{
 });
 function renderMiaPosts(posts){
  const box=$("miaPostList");if(!box)return;
- box.innerHTML=posts.length?posts.map(p=>'<div class="taskRow"><b>POST #'+p.id+' · '+escapeHtml(p.status.replace(/_/g," ").toUpperCase())+'</b><p style="white-space:pre-wrap">'+escapeHtml(p.caption)+'</p>'+(p.has_generated_image?'<img data-mia-post-image="'+p.id+'" alt="Generated amenities graphic" style="display:block;width:100%;max-width:420px;height:auto;border-radius:12px;margin:10px 0;background:#17372c">':'')+(p.image_url?'<p><a href="'+escapeHtml(p.image_url)+'" target="_blank" rel="noopener">VIEW IMAGE ↗</a></p>':'')+(p.status==="pending_approval"?'<div class="huntActions"><button class="gold" data-publish-mia="'+p.id+'">APPROVE & PUBLISH</button><button data-reject-mia="'+p.id+'">NOT APPROVED</button></div>':'')+(p.facebook_post_id?'<small>Facebook ID: '+escapeHtml(p.facebook_post_id)+'</small>':'')+'</div>').join(""):'<p>No post drafts yet.</p>';
+ box.innerHTML=posts.length?posts.map(p=>'<div class="taskRow"><b>POST #'+p.id+' · '+escapeHtml(p.status.replace(/_/g," ").toUpperCase())+'</b><p style="white-space:pre-wrap">'+escapeHtml(p.caption)+'</p>'+(p.has_generated_image?'<img data-mia-post-image="'+p.id+'" alt="Generated amenities graphic" style="display:block;width:100%;max-width:420px;height:auto;border-radius:12px;margin:10px 0;background:#fff">':'')+(p.image_url?'<p><a href="'+escapeHtml(p.image_url)+'" target="_blank" rel="noopener">VIEW IMAGE ↗</a></p>':'')+(p.status==="pending_approval"?'<div class="huntActions"><button class="gold" data-publish-mia="'+p.id+'">APPROVE & PUBLISH</button><button data-reject-mia="'+p.id+'">NOT APPROVED</button></div>':'')+(p.facebook_post_id?'<small>Facebook ID: '+escapeHtml(p.facebook_post_id)+'</small>':'')+'</div>').join(""):'<p>No post drafts yet.</p>';
  box.querySelectorAll("img[data-mia-post-image]").forEach(img=>loadMiaPostImage(Number(img.dataset.miaPostImage),img));
  posts.forEach(post=>ensureMiaPostGraphic(post));
 }
