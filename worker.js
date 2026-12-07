@@ -1384,7 +1384,7 @@ function getMarketingPostFacts(propertyKey) {
       if (!caption) return json({ error: "Mia did not return a readable caption." }, 502);
       if (propertyKey === "cabin1" || propertyKey === "cabin2") {
         caption = caption.replace(/₱\s*500\b/g, "₱350");
-        if (/additional\s+(?:guests?|persons?)/i.test(caption) && !/₱\s*350\b/i.test(caption)) {
+        if (/(?:additional|extra)\s+(?:guests?|persons?)/i.test(caption) && !/₱\s*350\b/i.test(caption)) {
           return json({ error: "Hindi pumasa sa additional-guest price check. Dapat ₱350 lamang bawat additional guest." }, 502);
         }
       }
