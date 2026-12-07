@@ -1455,9 +1455,14 @@ function getMarketingPostFacts(propertyKey) {
       }
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.error) {
-        const detail = result.error && result.error.message ? result.error.message : "Meta Graph API publishing failed. Check Page publishing permissions and token.";
+        const metaCode = Number(result.error && result.error.code);
+        const metaSubcode = Number(result.error && result.error.error_subcode);
+        let detail = result.error && result.error.message ? result.error.message : "Meta Graph API publishing failed. Check Page publishing permissions and token.";
+        if (metaCode === 190 || metaSubcode === 463 || /session has expired|access token.*expired/i.test(detail)) {
+          detail = "The Facebook Page access token has expired. Publishing is blocked until the owner replaces PAGE_ACCESS_TOKEN in Cloudflare Worker Settings > Variables and Secrets with a fresh, non-expired Page access token from Meta. No post was published.";
+        }
         await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Facebook publish failed", "Draft #" + postId + ": " + detail.slice(0, 300)).run();
-        return json({ error: detail, meta_error: result.error || null }, 502);
+        return json({ error: detail, meta_error: result.error || null, token_expired: metaCode === 190 || metaSubcode === 463 }, 502);
       }
       const facebookPostId = String(result.post_id || result.id || "");
       await env.DB.prepare("UPDATE marketing_posts SET status = 'published', facebook_post_id = ?, published_at = CURRENT_TIMESTAMP WHERE id = ?").bind(facebookPostId, postId).run();
