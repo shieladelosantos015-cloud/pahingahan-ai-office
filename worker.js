@@ -849,11 +849,11 @@ function buildPropertyFaqReply(propertyKey, message) {
   }
   if (asksExtra) {
     if (propertyKey === "property1") return "May package po ang Property 1 na ₱9,599 for up to 15 guests o ₱10,599 for up to 20 guests. Wala pa pong confirmed separate rate para sa lampas 20 guests.";
-    return "₱500 po bawat additional guest para sa " + p.name + ". Maximum capacity po ay " + p.maxGuests + " guests.";
+    return "₱" + p.extraGuestRate + " po bawat additional guest para sa " + p.name + ". Maximum capacity po ay " + p.maxGuests + " guests.";
   }
   if (asksPrice) {
     if (propertyKey === "property1") return "Ang Property 1 — Blue Lagoon + Bohol Views ay ₱9,599 for up to 15 guests, o ₱10,599 for up to 20 guests. 😊";
-    return "Ang " + p.name + " ay " + p.priceLabel + ". ₱500 po bawat additional guest, hanggang " + p.maxGuests + " guests. " + (propertyKey === "cabin1" ? "Free po ang children aged 3 years old and below." : "") + " 😊";
+    return "Ang " + p.name + " ay " + p.priceLabel + ". ₱" + p.extraGuestRate + " po bawat additional guest, hanggang " + p.maxGuests + " guests. " + (propertyKey === "cabin1" ? "Free po ang children aged 3 years old and below." : "") + " 😊";
   }
   if (asksAmenities) return "Ito po ang listed amenities ng " + p.name + ":\n• " + p.amenities.join("\n• ") + "\n\n" + p.notes.join("\n") + " 😊";
   if (hasAny(s, ["hi", "hello", "good morning", "good afternoon", "good evening", "magandang umaga", "magandang hapon", "magandang gabi"]) || s.length < 18) {
@@ -1308,7 +1308,7 @@ async function handleOfficeApi(request, env) {
             maximum_capacity: facts.maximum_capacity,
             additional_guest_rate: facts.additional_guest_rate,
             location: facts.location,
-            amenities: facts.confirmed_amenities.slice(0, 8),
+            amenities: facts.confirmed_amenities,
             children_policy: facts.children_policy,
             booking_policy: facts.booking_policy
           } : null
@@ -1384,7 +1384,7 @@ function getMarketingPostFacts(propertyKey) {
       if (!caption) return json({ error: "Mia did not return a readable caption." }, 502);
       if (propertyKey === "cabin1" || propertyKey === "cabin2") {
         caption = caption.replace(/₱\\s*500\\b/g, "₱350");
-        if (/₱\\s*(?!350\\b)\\d[\\d,]*(?:\\.\\d+)?\\s*(?:each|per)?\\s*(?:additional|extra)\\s*(?:guest|person)/i.test(caption)) {
+        if (/additional\\s+(?:guests?|persons?)/i.test(caption) && !/₱\\s*350\\b/i.test(caption)) {
           return json({ error: "Hindi pumasa sa additional-guest price check. Dapat ₱350 lamang bawat additional guest." }, 502);
         }
       }
