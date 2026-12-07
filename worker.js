@@ -256,7 +256,9 @@ async function runMiaProspectSearch(env) {
     const existing = await env.DB.prepare("SELECT query_count FROM marketing_search_runs WHERE search_date = ?").bind(day).first();
     let used = Number(existing && existing.query_count) || 0;
     if (used >= 2) return;
-    // Track A: Tanay-only groups and booking-intent posts.
+    // Track A: Only search owner-approved Tanay/Rizal Facebook Groups already joined by the Page.
+    // Keep this empty until the owner supplies the exact group links; never fall back to broad group search.
+    const approvedTanayGroupPathTokens = [];
     const tanayPriorityQuery = "site:facebook.com/groups Tanay Rizal staycation cabin private pool villa family getaway";
     const tanayRotatingQueries = [
       "site:facebook.com/groups Tanay Rizal cabin staycation mountain view sea of clouds",
@@ -271,7 +273,10 @@ async function runMiaProspectSearch(env) {
       "site:facebook.com Philippines staycation travel lifestyle public Facebook page"
     ];
     const dayNumber = Math.floor(new Date(day + "T00:00:00+08:00").getTime() / 86400000);
-    const selected = [tanayPriorityQuery, followToFollowQueries[dayNumber % followToFollowQueries.length]];
+    const selected = [
+      ...(approvedTanayGroupPathTokens.length ? [tanayPriorityQuery] : []),
+      followToFollowQueries[dayNumber % followToFollowQueries.length]
+    ];
     await env.DB.prepare("INSERT INTO marketing_search_runs (search_date, query_count, credits_used, status) VALUES (?, 0, 0, 'running') ON CONFLICT(search_date) DO NOTHING").bind(day).run();
     for (const query of selected) {
       const reservation = await env.DB.prepare("UPDATE marketing_search_runs SET query_count = query_count + 1, status = 'running', updated_at = CURRENT_TIMESTAMP WHERE search_date = ? AND query_count < 2").bind(day).run();
@@ -314,7 +319,7 @@ async function runMiaProspectSearch(env) {
         console.error("Mia Tavily search failed:", error && error.message);
       }
     }
-    await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Daily public prospect search", "Mia used up to 2 basic public-web searches: one for Tanay-only Facebook groups/booking leads and one location-independent search for relevant follow-to-follow Pages/creators. Non-Tanay groups are discarded; nationwide page-growth results are not treated as booking leads. Only publicly indexed Facebook URLs are saved; all results require owner review.").run();
+    await env.DB.prepare("INSERT INTO activity_logs (agent_name, action, details) VALUES (?, ?, ?)").bind("Marketing Department", "Daily public prospect search", "Mia used up to 2 basic public-web searches: Tanay/Rizal group research runs only when owner-approved group links already joined by the Page are configured; otherwise group research stays paused. A separate location-independent search finds relevant follow-to-follow Pages/creators nationwide. Nationwide page-growth results are not treated as booking leads. Only publicly indexed Facebook URLs are saved; all results require owner review.").run();
   } catch (error) {
     console.error("Mia prospect search routine failed:", error && error.message);
   }
