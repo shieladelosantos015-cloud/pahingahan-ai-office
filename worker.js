@@ -1020,8 +1020,12 @@ async function createDailyPropertyPromoDraft(env, day) {
     published_price: property.priceLabel,
     capacity: property.maxGuests ? "Up to " + property.maxGuests + " guests" : null,
     location: property.location || "Tanay, Rizal",
-    confirmed_amenities: property.amenities,
-    notes: property.notes,
+    confirmed_amenities: property.key === "property1"
+      ? property.amenities.filter(item => !["free breakfast", "special setup and complimentary freebies"].includes(item))
+      : property.amenities,
+    notes: property.key === "property1"
+      ? property.notes.filter(item => !/pet-friendly/i.test(item))
+      : property.notes,
     booking_policy: "50% downpayment to reserve or full payment accepted. Owner personally provides payment details, verifies payment, and gives final confirmation.",
     availability_rule: "Never claim a date is available. Ask guests to message the Page with their preferred date and number of guests so the owner can verify."
   };
